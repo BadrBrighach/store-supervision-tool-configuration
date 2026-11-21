@@ -6,6 +6,7 @@ import { getStores } from "@/lib/backoffice/client"
 import { mockStores } from "@/lib/backoffice/mock"
 import { BackofficeConfigurationError, BackofficeContractMissingError } from "@/lib/backoffice/types"
 import { checkStoreCoverage } from "@/lib/zone-engine"
+import { geocodeStoreLocations } from "@/lib/google-maps"
 
 const requestSchema = z.object({
   customer: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Coordonnées invalides." }, { status: 400 })
   try {
-    const stores = session?.user ? await getStores() : mockStores
+    const stores = await geocodeStoreLocations(session?.user ? await getStores() : mockStores)
     const mode = !session?.user || process.env.USE_MOCK === "true" || process.env.NODE_ENV === "development" ? "demo" : "live"
     const results = checkStoreCoverage(parsed.data.customer, stores)
     if (!results.length) {

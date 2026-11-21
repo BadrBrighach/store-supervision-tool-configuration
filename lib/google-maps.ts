@@ -84,6 +84,24 @@ export async function geocodeAddress(address: string): Promise<{ address: string
   return result
 }
 
+export async function geocodeStoreLocations<T extends { name: string; city: string; coordinates?: Coordinates }>(stores: T[]): Promise<T[]> {
+  if (!process.env.GOOGLE_MAPS_SERVER_KEY) return stores
+  const resolved: T[] = []
+  for (let index = 0; index < stores.length; index += 3) {
+    const batch = stores.slice(index, index + 3)
+    resolved.push(...await Promise.all(batch.map(async (store) => {
+      if (store.coordinates) return store
+      try {
+        const result = await geocodeAddress(`${store.name}, ${store.city}, Maroc`)
+        return result ? { ...store, coordinates: result.coordinates } : store
+      } catch {
+        return store
+      }
+    })))
+  }
+  return resolved
+}
+
 export async function computeDrivingRoute(origin: Coordinates, destination: Coordinates): Promise<DrivingRoute> {
   const key = `route:${origin.lat},${origin.lng}:${destination.lat},${destination.lng}`
   const cached = getCached<DrivingRoute>(key)
