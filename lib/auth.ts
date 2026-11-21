@@ -1,5 +1,6 @@
 import "server-only"
 import { betterAuth } from "better-auth"
+import { username } from "better-auth/plugins"
 import { pool } from "@/lib/db"
 
 export const auth = betterAuth({
@@ -15,6 +16,9 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: true,
   },
+  plugins: [
+    username({ displayUsername: false, immutableUsername: true }),
+  ],
   trustedOrigins: [
     ...(process.env.NODE_ENV === "development"
       ? [

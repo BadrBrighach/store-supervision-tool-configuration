@@ -9,6 +9,7 @@ export function AuthForm({ mode, allowedSignUp = false }: { mode: "sign-in" | "s
   const router = useRouter()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -19,9 +20,21 @@ export function AuthForm({ mode, allowedSignUp = false }: { mode: "sign-in" | "s
     setError(null)
     setLoading(true)
     try {
+      if (!isSignUp) {
+        const bootstrap = await fetch("/api/admin/bootstrap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password }),
+        })
+        if (!bootstrap.ok) {
+          setError("Impossible de valider ces informations. Vérifiez votre saisie ou contactez l’administrateur de l’équipe.")
+          return
+        }
+      }
+
       const result = isSignUp
-        ? await authClient.signUp.email({ email, password, name })
-        : await authClient.signIn.email({ email, password })
+        ? await authClient.signUp.email({ email, password, name, username })
+        : await authClient.signIn.username({ username, password })
       if (result.error) {
         setError("Impossible de valider ces informations. Vérifiez votre saisie ou contactez l’administrateur de l’équipe.")
         return
@@ -51,7 +64,12 @@ export function AuthForm({ mode, allowedSignUp = false }: { mode: "sign-in" | "s
         ) : (
           <form className="auth-form" onSubmit={handleSubmit}>
             {isSignUp && <label>Nom complet<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /></label>}
-            <label>Adresse e-mail<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            {isSignUp && <label>Nom d’utilisateur<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>}
+            {isSignUp ? (
+              <label>Adresse e-mail<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            ) : (
+              <label>Nom d’utilisateur<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+            )}
             <label>Mot de passe<input type="password" autoComplete={isSignUp ? "new-password" : "current-password"} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
             {error && <p className="auth-error" role="alert">{error}</p>}
             <button className="feature-primary auth-submit" type="submit" disabled={loading}>
