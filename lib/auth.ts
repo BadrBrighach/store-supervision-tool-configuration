@@ -17,7 +17,11 @@ export const auth = betterAuth({
     autoSignIn: true,
   },
   plugins: [
-    username({ displayUsername: false, immutableUsername: true }),
+    username({
+      displayUsername: false,
+      immutableUsername: true,
+      usernameValidator: (value) => value === "service client" || /^[a-zA-Z0-9_.-]+$/.test(value),
+    }),
   ],
   trustedOrigins: [
     ...(process.env.NODE_ENV === "development"

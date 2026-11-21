@@ -20,7 +20,7 @@ export function AuthForm({ mode, allowedSignUp = false }: { mode: "sign-in" | "s
     setError(null)
     setLoading(true)
     try {
-      if (!isSignUp) {
+      if (!isSignUp && username.trim().toLowerCase() === "admin") {
         const bootstrap = await fetch("/api/admin/bootstrap", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
