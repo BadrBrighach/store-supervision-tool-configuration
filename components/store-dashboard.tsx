@@ -1,6 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { authClient } from "@/lib/auth-client"
+import useSWR from "swr"
+import { ZoneChecker } from "@/components/zone-checker"
+import { OrdersScreen } from "@/components/orders-screen"
+import { PromotionsScreen } from "@/components/promotions-screen"
+import { SettingsScreen } from "@/components/settings-screen"
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -14,6 +20,7 @@ import {
   Clock3,
   Command,
   MapPin,
+  LogOut,
   MoreHorizontal,
   Search,
   Settings2,
@@ -23,7 +30,8 @@ import {
   TrendingUp,
   X,
 } from "lucide-react"
-import { DELIVERY_SLOTS, isMockData, mockStores, type Store, type StoreStatus } from "@/lib/mock-data"
+import { SLOTS } from "@/lib/constants"
+import type { Store, StoreStatus } from "@/lib/types"
 
 const statusCopy: Record<StoreStatus, string> = {
   open: "Ouvert",
@@ -78,27 +86,17 @@ function Sidebar({ activeTab, onTabChange }: { activeTab: string; onTabChange: (
           <CircleHelp aria-hidden="true" />
           <span className="sidebar-tooltip">Aide</span>
         </button>
-        <button className="sidebar-link" type="button" aria-label="Paramètres">
+        <button className="sidebar-link" type="button" aria-label="Se déconnecter" title="Se déconnecter" onClick={async () => { await authClient.signOut(); window.location.assign("/sign-in") }}>
+          <LogOut aria-hidden="true" />
+          <span className="sidebar-tooltip">Se déconnecter</span>
+        </button>
+        <button className={`sidebar-link ${activeTab === "settings" ? "sidebar-link-active" : ""}`} type="button" onClick={() => onTabChange("settings")} aria-label="Paramètres" aria-current={activeTab === "settings" ? "page" : undefined}>
           <Settings2 aria-hidden="true" />
           <span className="sidebar-tooltip">Paramètres</span>
         </button>
         <div className="sidebar-avatar" aria-label="Profil de l’équipe opérations">OP</div>
       </div>
     </aside>
-  )
-}
-
-function SlotSparkline({ store }: { store: Store }) {
-  const values = store.slots.map((slot) => Math.round((slot.reservations / slot.capacity) * 100))
-  return (
-    <div className="sparkline" aria-label="Taux de remplissage par créneau">
-      {values.map((value, index) => (
-        <div className="sparkline-column" key={DELIVERY_SLOTS[index]} title={`${DELIVERY_SLOTS[index]} : ${value}%`}>
-          <span style={{ height: `${Math.max(10, value)}%` }} />
-          <small>{DELIVERY_SLOTS[index].slice(0, 2)}h</small>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -177,7 +175,7 @@ function StoreDetails({ store, onClose }: { store: Store; onClose: () => void })
   )
 }
 
-export function StoreDashboard() {
+export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: string; userName: string }) {
   const [activeTab, setActiveTab] = useState("stores")
   const [selectedId, setSelectedId] = useState<string | null>("sidi-maarouf")
   const [query, setQuery] = useState("")
@@ -185,27 +183,44 @@ export function StoreDashboard() {
   const [lastRefresh, setLastRefresh] = useState(() => new Date())
   const [refreshCycle, setRefreshCycle] = useState(30)
   const [showRefreshMenu, setShowRefreshMenu] = useState(false)
+  const { data: preferenceData, mutate: mutatePreferences } = useSWR<{ preferences: { refreshSeconds: number; zoneMode: "route" | "circle" } }>("/api/preferences", async (url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error("Preferences unavailable")
+    return response.json()
+  })
+  const { data: storeData, error: storeError, isLoading: isStoresLoading, mutate: mutateStores } = useSWR<{ mode: string; stores: Store[] }>("/api/stores", async (url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error("Magasins indisponibles")
+    return response.json()
+  }, { refreshInterval: refreshCycle * 1000, revalidateOnFocus: true })
+  const stores = storeData?.stores ?? []
+
+  useEffect(() => {
+    if (preferenceData?.preferences.refreshSeconds) setRefreshCycle(preferenceData.preferences.refreshSeconds)
+  }, [preferenceData?.preferences.refreshSeconds])
 
   useEffect(() => {
     const interval = window.setInterval(() => setLastRefresh(new Date()), refreshCycle * 1000)
     return () => window.clearInterval(interval)
   }, [refreshCycle])
 
-  const selectedStore = mockStores.find((store) => store.id === selectedId) ?? null
-  const visibleStores = useMemo(() => mockStores.filter((store) => {
+  const selectedStore = stores.find((store) => store.id === selectedId) ?? stores[0] ?? null
+  const displayedSelectedId = stores.some((store) => store.id === selectedId) ? selectedId : stores[0]?.id
+  const visibleStores = useMemo(() => stores.filter((store) => {
     const matchesQuery = `${store.name} ${store.city}`.toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr"))
     const matchesStatus = filter === "Tous les statuts" || (filter === "Ouverts" && store.status === "open") || (filter === "Fermés" && store.status === "closed") || (filter === "Fermeture temporaire" && store.status === "temp_closed")
     return matchesQuery && matchesStatus
   }), [query, filter])
 
-  const openCount = mockStores.filter((store) => store.status === "open").length
-  const tempClosedCount = mockStores.filter((store) => store.status === "temp_closed").length
-  const closedCount = mockStores.filter((store) => store.status === "closed").length
-  const totalSlots = mockStores.flatMap((store) => store.slots)
-  const occupancy = Math.round(totalSlots.reduce((sum, slot) => sum + slot.reservations, 0) / totalSlots.reduce((sum, slot) => sum + slot.capacity, 0) * 100)
+  const openCount = stores.filter((store) => store.status === "open").length
+  const tempClosedCount = stores.filter((store) => store.status === "temp_closed").length
+  const closedCount = stores.filter((store) => store.status === "closed").length
+  const totalSlots = stores.flatMap((store) => store.slots)
+  const totalCapacity = totalSlots.reduce((sum, slot) => sum + slot.capacity, 0)
+  const occupancy = totalCapacity ? Math.round(totalSlots.reduce((sum, slot) => sum + slot.reservations, 0) / totalCapacity * 100) : 0
   const totalReservations = totalSlots.reduce((sum, slot) => sum + slot.reservations, 0)
-  const openStores = mockStores.filter((store) => store.status === "open")
-  const navLabels: Record<string, string> = { stores: "Magasins", zones: "Zone client", orders: "Commandes", promos: "Chasseurs de promo" }
+  const openStores = stores.filter((store) => store.status === "open")
+  const navLabels: Record<string, string> = { stores: "Magasins", zones: "Zone client", orders: "Commandes", promos: "Chasseurs de promo", settings: "Paramètres" }
 
   return (
     <div className="app-shell">
@@ -216,18 +231,17 @@ export function StoreDashboard() {
           <div className="topbar-actions">
             <button className="top-search" type="button" onClick={() => document.getElementById("store-search")?.focus()}><Search aria-hidden="true" /><span>Rechercher un magasin</span><kbd>⌘ K</kbd></button>
             <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell aria-hidden="true" /><i /></button>
-            <button className="profile-button" type="button" aria-label="Profil de l’équipe opérations"><span className="profile-avatar">OP</span><span className="profile-copy"><strong>Opérations</strong><small>Équipe Maroc</small></span><ChevronDown aria-hidden="true" /></button>
+            <button className="profile-button" type="button" aria-label="Profil de l’équipe opérations"><span className="profile-avatar">OP</span><span className="profile-copy"><strong>{userName || "Opérations"}</strong><small>Équipe Maroc</small></span><ChevronDown aria-hidden="true" /></button>
           </div>
         </header>
 
         {activeTab !== "stores" ? (
-          <section className="coming-soon" aria-live="polite">
-            <div className="coming-soon-icon"><StoreIcon aria-hidden="true" /></div>
-            <span className="eyebrow">ESPACE OPÉRATIONS</span>
-            <h1>{navLabels[activeTab]}</h1>
-            <p>Cette partie de l’outil sera construite dans la prochaine étape.</p>
-            <button className="primary-pill" type="button" onClick={() => setActiveTab("stores")}>Retour aux magasins <ArrowRight aria-hidden="true" /></button>
-          </section>
+          <div className="feature-content">
+            {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} preferredMode={preferenceData?.preferences.zoneMode ?? "route"} />}
+            {activeTab === "orders" && <OrdersScreen />}
+            {activeTab === "promos" && <PromotionsScreen />}
+            {activeTab === "settings" && <SettingsScreen />}
+          </div>
         ) : (
           <div className="dashboard-content">
             <div className="page-heading">
@@ -237,26 +251,26 @@ export function StoreDashboard() {
                 <p>Suivez l’activité de vos magasins en un coup d’œil.</p>
               </div>
               <div className="refresh-wrap">
-                <div className="refresh-caption"><span className="live-dot" /> Données fictives <span className="caption-dot">·</span> actualisé à {lastRefresh.toLocaleTimeString("fr-MA", { hour: "2-digit", minute: "2-digit" })}</div>
+                <div className="refresh-caption"><span className="live-dot" /> {storeData?.mode === "demo" ? "Données fictives" : "Données backoffice"} <span className="caption-dot">·</span> actualisé à {lastRefresh.toLocaleTimeString("fr-MA", { hour: "2-digit", minute: "2-digit" })}</div>
                 <div className="refresh-button-group">
-                  <button className="refresh-button" type="button" onClick={() => setLastRefresh(new Date())}><span className="refresh-icon" aria-hidden="true">↻</span> Actualiser</button>
+                  <button className="refresh-button" type="button" onClick={() => { void mutateStores(); setLastRefresh(new Date()) }}><span className="refresh-icon" aria-hidden="true">↻</span> Actualiser</button>
                   <span className="refresh-separator" aria-hidden="true" />
-                  <button className="refresh-frequency" type="button" onClick={() => setShowRefreshMenu((open) => !open)} aria-label="Choisir la fréquence d’actualisation" aria-expanded={showRefreshMenu}>{refreshCycle} s <ChevronDown aria-hidden="true" /></button>
+                  <button className="refresh-frequency" type="button" onClick={() => setShowRefreshMenu((open) => !open)} aria-label="Choisir la fréquence d’actualisation" aria-expanded={showRefreshMenu}>{refreshCycle < 60 ? `${refreshCycle} s` : `${refreshCycle / 60} min`} <ChevronDown aria-hidden="true" /></button>
                 </div>
-                {showRefreshMenu && <div className="refresh-menu" role="group" aria-label="Fréquence d’actualisation">{[15, 30, 60].map((seconds) => <button type="button" key={seconds} onClick={() => { setRefreshCycle(seconds); setShowRefreshMenu(false) }}>{seconds} secondes{refreshCycle === seconds && <Check aria-hidden="true" />}</button>)}</div>}
+                {showRefreshMenu && <div className="refresh-menu" role="group" aria-label="Fréquence d’actualisation">{[15, 30, 60, 300].map((seconds) => <button type="button" key={seconds} onClick={async () => { const response = await fetch("/api/preferences"); if (response.ok) { const payload = await response.json(); await fetch("/api/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload.preferences, refreshSeconds: seconds }) }); await mutatePreferences(); setRefreshCycle(seconds); setShowRefreshMenu(false) } }}>{seconds < 60 ? `${seconds} secondes` : `${seconds / 60} min`}{refreshCycle === seconds && <Check aria-hidden="true" />}</button>)}</div>}
               </div>
             </div>
 
             <div className="stats-grid" aria-label="Indicateurs magasins">
               <article className="stat-card stat-card-blue">
                 <div className="stat-card-top"><span className="stat-label">Magasins ouverts</span><span className="stat-icon"><StoreIcon aria-hidden="true" /></span></div>
-                <div className="stat-number">{openCount}<span>/{mockStores.length}</span></div>
+                <div className="stat-number">{openCount}<span>/{stores.length}</span></div>
                 <div className="stat-footer"><span className="status-line status-line-open"><i /> Tous les services actifs</span><span className="stat-trend"><TrendingUp aria-hidden="true" /> +2</span></div>
               </article>
               <article className="stat-card stat-card-mint">
                 <div className="stat-card-top"><span className="stat-label">Fermetures temporaires</span><span className="stat-icon"><AlertTriangle aria-hidden="true" /></span></div>
                 <div className="stat-number">{tempClosedCount}<span> magasin</span></div>
-                <div className="stat-footer"><span className="stat-note">{mockStores.find((store) => store.status === "temp_closed")?.reason}</span><span className="stat-trend stat-trend-muted"><ArrowDownRight aria-hidden="true" /> 1</span></div>
+                <div className="stat-footer"><span className="stat-note">{stores.find((store) => store.status === "temp_closed")?.reason}</span><span className="stat-trend stat-trend-muted"><ArrowDownRight aria-hidden="true" /> 1</span></div>
               </article>
               <article className="stat-card stat-card-lilac">
                 <div className="stat-card-top"><span className="stat-label">Fermés par le responsable</span><span className="stat-icon"><X aria-hidden="true" /></span></div>
@@ -273,7 +287,7 @@ export function StoreDashboard() {
             <div className="main-grid">
               <section className="stores-panel" aria-labelledby="stores-heading">
                 <div className="panel-heading">
-                  <div><div className="panel-title-line"><h2 id="stores-heading">Tous les magasins</h2><span className="count-badge">{mockStores.length}</span></div><p>État des opérations et réservations du jour</p></div>
+                  <div><div className="panel-title-line"><h2 id="stores-heading">Tous les magasins</h2><span className="count-badge">{stores.length}</span></div><p>État des opérations et réservations du jour</p></div>
                   <button className="filter-button" type="button" onClick={() => setFilter((current) => current === "Tous les statuts" ? "Ouverts" : current === "Ouverts" ? "Fermés" : current === "Fermés" ? "Fermeture temporaire" : "Tous les statuts")}><SlidersHorizontal aria-hidden="true" /> Filtrer <ChevronDown aria-hidden="true" /></button>
                 </div>
                 <div className="table-toolbar">
@@ -282,9 +296,9 @@ export function StoreDashboard() {
                 </div>
                 <div className="store-table" role="list" aria-label="Liste des magasins">
                   <div className="store-table-header"><span>MAGASIN</span><span>STATUT</span><span>RÉSERVATIONS</span><span>REMPLISSAGE</span><span aria-hidden="true" /></div>
-                  {visibleStores.length ? visibleStores.map((store) => <StoreRow key={store.id} store={store} selected={selectedId === store.id} onClick={() => setSelectedId(store.id)} />) : <div className="no-results">Aucun magasin ne correspond à votre recherche.</div>}
+                  {storeError ? <div className="no-results" role="alert">Impossible de charger les magasins. Vérifiez la connexion au backoffice.</div> : isStoresLoading ? <div className="no-results" role="status">Chargement des magasins…</div> : visibleStores.length ? visibleStores.map((store) => <StoreRow key={store.id} store={store} selected={displayedSelectedId === store.id} onClick={() => setSelectedId(store.id)} />) : <div className="no-results">Aucun magasin ne correspond à votre recherche.</div>}
                 </div>
-                <div className="table-footer"><span>Affichage de <strong>{visibleStores.length}</strong> sur <strong>{mockStores.length}</strong> magasins</span><div className="pagination"><button type="button" aria-label="Page précédente" disabled><ChevronLeft /></button><button type="button" className="page-current" aria-current="page">1</button><button type="button" aria-label="Page suivante" disabled><ChevronRight /></button></div></div>
+                <div className="table-footer"><span>Affichage de <strong>{visibleStores.length}</strong> sur <strong>{stores.length}</strong> magasins</span><div className="pagination"><button type="button" aria-label="Page précédente" disabled><ChevronLeft /></button><button type="button" className="page-current" aria-current="page">1</button><button type="button" aria-label="Page suivante" disabled><ChevronRight /></button></div></div>
               </section>
 
               <aside className="right-column">
@@ -295,7 +309,7 @@ export function StoreDashboard() {
                   <div className="occupancy-header"><div><span className="eyebrow">AUJOURD’HUI</span><h3>Occupation par créneau</h3></div><button className="icon-button small-more" type="button" aria-label="Plus d’options"><MoreHorizontal /></button></div>
                   <div className="occupancy-key"><span><i className="key-reserved" />Réservé</span><span><i className="key-available" />Disponible</span></div>
                   <div className="occupancy-chart" role="img" aria-label={`Taux d’occupation global de ${occupancy} pour cent, réparti sur six créneaux`}>
-                    {DELIVERY_SLOTS.map((slot, index) => {
+                    {SLOTS.map((slot, index) => {
                       const slotRows = openStores.flatMap((store) => store.slots.filter((item) => item.label === slot))
                       const ratio = Math.round(slotRows.reduce((sum, item) => sum + item.reservations, 0) / slotRows.reduce((sum, item) => sum + item.capacity, 0) * 100)
                       return <div className="chart-column" key={slot}><div className="chart-bar" title={`${slot} : ${ratio}%`}><span style={{ height: `${ratio}%` }} /></div><small>{slot.slice(0, 2)}h</small>{index === 2 && <b>•</b>}</div>
@@ -307,7 +321,7 @@ export function StoreDashboard() {
             </div>
 
             <section className="cta-card"><div className="cta-sparkle">✳</div><div className="cta-copy"><span>À FAIRE ENSUITE</span><h3>Vérifiez une zone de livraison</h3><p>Confirmez en quelques secondes si une adresse est desservie par l’un de vos magasins.</p></div><button className="cta-button" type="button" onClick={() => setActiveTab("zones")}>Vérifier une adresse <ArrowRight aria-hidden="true" /></button><div className="cta-decoration" aria-hidden="true"><span /><span /><span /></div></section>
-            <footer className="page-footer"><span>Carrefour Hyper <b>·</b> Supervision opérations</span><span><span className="footer-live" /> Actualisation automatique toutes les {refreshCycle} s</span></footer>
+            <footer className="page-footer"><span>Carrefour Hyper <b>·</b> Supervision opérations</span><span><span className="footer-live" /> Actualisation automatique toutes les {refreshCycle < 60 ? `${refreshCycle} s` : `${refreshCycle / 60} min`}</span></footer>
           </div>
         )}
       </main>

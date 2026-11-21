@@ -1,0 +1,95 @@
+export type Coordinates = { lat: number; lng: number }
+export type ZoneMode = "route" | "circle"
+export type StoreStatus = "open" | "closed" | "temp_closed"
+
+export type DeliverySlot = {
+  label: string
+  capacity: number
+  reservations: number
+}
+
+export type Store = {
+  id: string
+  name: string
+  city: string
+  status: StoreStatus
+  reason?: string
+  slots: DeliverySlot[]
+  coordinates?: Coordinates
+  coveragePolygon?: Coordinates[]
+}
+
+export type StoreListResponse = { mode: "demo" | "live"; stores: Store[] }
+
+export type OrderItem = {
+  name: string
+  quantity: number
+  unitPrice: number
+}
+
+export type OpsOrder = {
+  orderNumber: string
+  status: "En préparation" | "Prête au retrait" | "Livrée" | "Annulée"
+  customerId: string
+  customerName: string
+  email: string
+  phone: string
+  storeName: string
+  storeCity: string
+  deliveryAddress: string
+  slot: string
+  total: number
+  currency: "MAD"
+  items: OrderItem[]
+  promoCode: string | null
+  createdAt: string
+}
+
+export type OrderSearchResponse = { mode: "demo" | "live"; orders: OpsOrder[] }
+export type PromotionOrder = Omit<Pick<OpsOrder, "orderNumber" | "customerId" | "customerName" | "phone" | "status" | "promoCode" | "deliveryAddress" | "createdAt">, "promoCode"> & { promoCode: string }
+
+export type PromotionCluster = {
+  address: string
+  promoCode: string
+  customerCount: number
+  orders: PromotionOrder[]
+}
+
+export type PromotionAnalysisResponse = {
+  mode: "demo" | "live"
+  promoCode: string
+  promoOrderCount: number
+  implicatedAccounts: number
+  promotions: PromotionCluster[]
+}
+
+export type OperationsPreferences = {
+  promoCode: string
+  refreshSeconds: 15 | 30 | 60 | 300
+  zoneMode: ZoneMode
+}
+
+export type IntegrationStatus = { backofficeConfigured: boolean; mapsConfigured: boolean }
+export type PreferencesResponse = { preferences: OperationsPreferences; integrations: IntegrationStatus }
+
+export type ZoneCoverageResult = {
+  store: Store
+  withinZone: boolean
+  distanceStraightKm: number | null
+  distanceRouteKm: number | null
+  durationMinutes: number | null
+  encodedPolyline: string | null
+  routeError: string | null
+  coverageSource: "polygon" | "circle" | "route" | "unavailable"
+}
+
+export type ZoneCheckResponse = {
+  status: "ready" | "unavailable"
+  mode?: ZoneMode
+  reason?: string
+  customer?: Coordinates
+  stores: Store[]
+  results: ZoneCoverageResult[]
+  coveredStores?: number
+  unavailableRoutes?: number
+}

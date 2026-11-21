@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Supervision magasins | Carrefour Hyper',
-  description: 'Tableau de bord de supervision des magasins et créneaux de livraison Carrefour Hyper Maroc.',
+  description: 'Outil sécurisé de supervision des magasins, commandes, zones de livraison et offres Carrefour Hyper Maroc.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -26,11 +26,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
-  ],
+  colorScheme: 'light',
+  themeColor: '#f4f6f4',
+  width: 'device-width',
+  initialScale: 1,
 }
 
 export default function RootLayout({

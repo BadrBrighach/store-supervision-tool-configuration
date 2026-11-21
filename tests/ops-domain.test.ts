@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest"
+import { demoPromotionOrders } from "@/lib/backoffice/mock"
+import { distanceKm, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
+
+describe("parseCoordinates", () => {
+  it("parses coordinate pairs and Google Maps-style links", () => {
+    expect(parseCoordinates("33.5731, -7.5898")).toEqual({ lat: 33.5731, lng: -7.5898 })
+    expect(parseCoordinates("https://maps.google.com/?q=33.5731%2C-7.5898")).toEqual({ lat: 33.5731, lng: -7.5898 })
+    expect(parseCoordinates("https://maps.google.com/@33.5731,-7.5898,12z")).toEqual({ lat: 33.5731, lng: -7.5898 })
+  })
+
+  it("rejects malformed or out-of-range coordinates", () => {
+    expect(parseCoordinates("not an address")).toBeNull()
+    expect(parseCoordinates("91, 0")).toBeNull()
+    expect(parseCoordinates("0, 181")).toBeNull()
+  })
+})
+
+describe("zone distance rules", () => {
+  it("calculates zero distance for identical points and a symmetric great-circle distance", () => {
+    const casablanca = { lat: 33.5731, lng: -7.5898 }
+    expect(distanceKm(casablanca, casablanca)).toBe(0)
+    expect(distanceKm(casablanca, { lat: 34.0209, lng: -6.8416 })).toBeCloseTo(distanceKm({ lat: 34.0209, lng: -6.8416 }, casablanca), 8)
+  })
+
+  it("includes the exact 21 km boundary and excludes the next point beyond it", () => {
+    const origin = { lat: 33.5731, lng: -7.5898 }
+    const inside = { lat: 33.75, lng: -7.5898 }
+    const outside = { lat: 33.77, lng: -7.5898 }
+    expect(isWithinCircle(origin, inside)).toBe(true)
+    expect(isWithinCircle(origin, outside)).toBe(false)
+  })
+})
+
+describe("promotion review", () => {
+  it("normalizes accents, punctuation, and street abbreviations in addresses", () => {
+    expect(normalizeAddress(" 12 Rue Éxemple, Casablanca ")).toBe("12 exemple casablanca")
+    expect(normalizeAddress("8 bd des Lilas, n° 3")).toBe("8 des lilas 3")
+  })
+
+  it("flags repeated use of one promo at a shared address across distinct accounts", () => {
+    const clusters = findPossiblePromoAbuse(demoPromotionOrders)
+    expect(clusters).toHaveLength(1)
+    expect(clusters[0].customerCount).toBe(2)
+    expect(clusters[0].orders.map((order) => order.orderNumber)).toEqual(["DEMO-2026-001", "DEMO-2026-002"])
+  })
+
+  it("does not flag repeated orders from the same customer", () => {
+    const orders = demoPromotionOrders.map((order) => ({ ...order, customerId: "same-customer" }))
+    expect(findPossiblePromoAbuse(orders)).toHaveLength(0)
+  })
+})
