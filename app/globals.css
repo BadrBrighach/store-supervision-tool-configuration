@@ -618,6 +618,8 @@ button { color: inherit; }
 .auth-submit { width: 100%; margin-top: 2px; }
 .auth-error { margin: 0; color: #a34d46; font-size: 10px; }
 .auth-notice { margin-top: 20px; padding: 12px; border: 1px solid #f0e7d6; border-radius: 9px; color: #8d7345; background: #fcf9f2; font-size: 10px; line-height: 1.6; }
+.auth-success { margin-top: 20px; padding: 12px; border: 1px solid #dcebe0; border-radius: 9px; color: #477951; background: #f2f8f3; font-size: 10px; line-height: 1.6; }
+.auth-return { display: flex; align-items: center; justify-content: center; margin-top: 20px; text-decoration: none; }
 .auth-switch { margin: 20px 0 0; color: #838c84; text-align: center; font-size: 10px; }
 .auth-switch a { color: #457650; font-weight: 650; text-decoration: none; }
 .auth-security { margin: 24px 0 0; padding-top: 13px; border-top: 1px solid #eff1ef; color: #a2a9a2; text-align: center; font-size: 9px; }

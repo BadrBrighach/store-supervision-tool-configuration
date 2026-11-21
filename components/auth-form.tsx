@@ -62,6 +62,7 @@ export function AuthForm() {
           </button>
         </form>
 
+        <p className="auth-switch"><a href="/recover-password">Mot de passe oublié ?</a></p>
         <p className="auth-security">Compte partagé de l’équipe · accès sécurisé</p>
       </section>
     </main>
