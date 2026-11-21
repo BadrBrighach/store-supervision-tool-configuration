@@ -516,12 +516,6 @@ button { color: inherit; }
 .zone-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; }
 .zone-form-actions .feature-secondary { min-height: 32px; padding: 0 10px; font-size: 10px; }
 .zone-form-actions span { color: #a0a6a1; font-size: 9px; }
-.zone-mode-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 17px; padding-top: 14px; border-top: 1px solid #eff1ef; }
-.zone-mode-picker > span { width: 100%; margin-bottom: 2px; color: #7f8780; font-size: 10px; font-weight: 600; }
-.mode-option { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 0 10px; border: 1px solid #e8ebe8; border-radius: 8px; color: #757d76; background: #fff; font-size: 10px; cursor: pointer; }
-.mode-option svg { width: 13px; height: 13px; }
-.mode-option-active { border-color: #b7d0bd; color: #3f7650; background: #f1f7f2; }
-.mode-circle { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; }
 .location-summary { display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 10px; border-radius: 9px; color: #4f795b; background: #f2f7f3; }
 .location-summary > svg { width: 15px; height: 15px; }
 .location-summary div { display: flex; flex-direction: column; gap: 2px; }

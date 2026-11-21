@@ -237,7 +237,7 @@ export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: s
 
         {activeTab !== "stores" ? (
           <div className="feature-content">
-            {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} preferredMode={preferenceData?.preferences.zoneMode ?? "route"} />}
+            {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} />}
             {activeTab === "orders" && <OrdersScreen />}
             {activeTab === "promos" && <PromotionsScreen />}
             {activeTab === "settings" && <SettingsScreen />}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { demoPromotionOrders } from "@/lib/backoffice/mock"
 import { distanceKm, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
+import { checkStoreCoverage } from "@/lib/zone-engine"
+import type { Store } from "@/lib/types"
 
 describe("parseCoordinates", () => {
   it("parses coordinate pairs and Google Maps-style links", () => {
@@ -29,6 +31,34 @@ describe("zone distance rules", () => {
     const outside = { lat: 33.77, lng: -7.5898 }
     expect(isWithinCircle(origin, inside)).toBe(true)
     expect(isWithinCircle(origin, outside)).toBe(false)
+  })
+})
+
+describe("store coverage by direct distance", () => {
+  const store = (overrides: Partial<Store>): Store => ({
+    id: "store",
+    name: "Magasin",
+    city: "Casablanca",
+    status: "open",
+    slots: [],
+    ...overrides,
+  })
+
+  it("calculates client-to-store distance and ignores stores without GPS coordinates", () => {
+    const customer = { lat: 33.5731, lng: -7.5898 }
+    const stores = [
+      store({ id: "near", coordinates: customer }),
+      store({ id: "far", coordinates: { lat: 34.0209, lng: -6.8416 } }),
+      store({ id: "unmapped", coveragePolygon: [{ lat: 33.5, lng: -7.6 }, { lat: 33.6, lng: -7.6 }, { lat: 33.6, lng: -7.5 }] }),
+    ]
+
+    const results = checkStoreCoverage(customer, stores)
+    expect(results.map((result) => result.store.id)).toEqual(["near", "far"])
+    expect(results[0].withinZone).toBe(true)
+    expect(results[0].distanceStraightKm).toBe(0)
+    expect(results[0].distanceRouteKm).toBeNull()
+    expect(results[1].withinZone).toBe(false)
+    expect(results[1].distanceStraightKm).toBeCloseTo(distanceKm(customer, stores[1].coordinates!), 8)
   })
 })
 
