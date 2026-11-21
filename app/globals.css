@@ -576,6 +576,7 @@ button { color: inherit; }
 .settings-main, .settings-aside { display: flex; flex-direction: column; gap: 12px; }
 .settings-card, .integration-card { padding: 17px; }
 .settings-card .feature-card-heading { margin-bottom: 19px; }
+.settings-password-form { margin-top: 0; }
 .feature-input { max-width: 520px; }
 .field-help { margin: 7px 0 0; color: #9aa19a; font-size: 9px; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 7px; }
