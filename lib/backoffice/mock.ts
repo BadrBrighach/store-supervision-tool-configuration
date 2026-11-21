@@ -26,6 +26,7 @@ const storeCoordinates: Record<string, { lat: number; lng: number }> = {
   "dar-bouazza": { lat: 33.51718037712549, lng: -7.804338912344012 },
   "sidi-maarouf": { lat: 33.536062444808536, lng: -7.644549923818315 },
   "ain-sebaa": { lat: 33.58983014200455, lng: -7.547889423816487 },
+  "borj-fes": { lat: 34.03211831702998, lng: -5.041457369400024 },
   zenata: { lat: 33.62759994003318, lng: -7.482857223815779 },
   temara: { lat: 33.908423425310545, lng: -6.941353923806584 },
   sale: { lat: 34.05888841737859, lng: -6.804525923801825 },
