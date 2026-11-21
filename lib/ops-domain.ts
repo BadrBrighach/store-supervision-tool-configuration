@@ -4,8 +4,8 @@ import type { Coordinates, PromotionCluster, PromotionOrder } from "@/lib/types"
 export type { Coordinates } from "@/lib/types"
 
 export function parseCoordinates(input: string): Coordinates | null {
-  const decoded = input.trim().replace(/%2C/gi, ",")
-  const match = decoded.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/)
+  const decoded = input.trim().replace(/%2C/gi, ",").replace(/\+\-/g, "-")
+  const match = decoded.match(/([+-]?\d{1,2}(?:\.\d+)?)\s*,\s*([+-]?\d{1,3}(?:\.\d+)?)/)
   if (!match) return null
   const lat = Number(match[1])
   const lng = Number(match[2])

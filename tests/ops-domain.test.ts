@@ -9,6 +9,7 @@ describe("parseCoordinates", () => {
     expect(parseCoordinates("33.5731, -7.5898")).toEqual({ lat: 33.5731, lng: -7.5898 })
     expect(parseCoordinates("https://maps.google.com/?q=33.5731%2C-7.5898")).toEqual({ lat: 33.5731, lng: -7.5898 })
     expect(parseCoordinates("https://maps.google.com/@33.5731,-7.5898,12z")).toEqual({ lat: 33.5731, lng: -7.5898 })
+    expect(parseCoordinates("https://www.google.com/maps/search/33.544959,+-7.668318")).toEqual({ lat: 33.544959, lng: -7.668318 })
   })
 
   it("rejects malformed or out-of-range coordinates", () => {
@@ -48,17 +49,16 @@ describe("store coverage by direct distance", () => {
     const customer = { lat: 33.5731, lng: -7.5898 }
     const stores = [
       store({ id: "near", coordinates: customer }),
+      store({ id: "closed-near", status: "closed", coordinates: customer }),
       store({ id: "far", coordinates: { lat: 34.0209, lng: -6.8416 } }),
       store({ id: "unmapped", coveragePolygon: [{ lat: 33.5, lng: -7.6 }, { lat: 33.6, lng: -7.6 }, { lat: 33.6, lng: -7.5 }] }),
     ]
 
     const results = checkStoreCoverage(customer, stores)
-    expect(results.map((result) => result.store.id)).toEqual(["near", "far"])
+    expect(results.map((result) => result.store.id)).toEqual(["near"])
     expect(results[0].withinZone).toBe(true)
     expect(results[0].distanceStraightKm).toBe(0)
     expect(results[0].distanceRouteKm).toBeNull()
-    expect(results[1].withinZone).toBe(false)
-    expect(results[1].distanceStraightKm).toBeCloseTo(distanceKm(customer, stores[1].coordinates!), 8)
   })
 })
 

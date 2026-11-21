@@ -88,11 +88,7 @@ function ZoneMap({
               <span className={`map-store-marker map-store-marker-${tone}`}>{store.name.charAt(0)}</span>
             </AdvancedMarker>
           })}
-          {stores.filter((store) => store.coordinates).map((store) => {
-            const result = results.find((candidate) => candidate.store.id === store.id)
-            const color = store.status !== "open" ? "#d58b5e" : result?.withinZone ? "#5e9d72" : "#9da5a0"
-            return <Circle key={`circle-${store.id}`} center={store.coordinates!} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: color, fillOpacity: 0.08, strokeColor: color, strokeOpacity: 0.45, strokeWeight: 1 }} />
-          })}
+          {location && <Circle center={location} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: "#5e9d72", fillOpacity: 0.08, strokeColor: "#5e9d72", strokeOpacity: 0.45, strokeWeight: 1 }} />}
         </Map>
       </div>
     </APIProvider>
@@ -129,14 +125,35 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
     }
   }, [trigger])
 
-  function useCoordinates(event: React.FormEvent<HTMLFormElement>) {
+  async function useCoordinates(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const parsed = parseCoordinates(input)
-    if (!parsed) {
-      setMessage("Saisissez des coordonnées valides (latitude, longitude) ou collez un lien Google Maps.")
+    if (parsed) {
+      void checkLocation(parsed)
       return
     }
-    void checkLocation(parsed)
+
+    let shortMapsLink: URL
+    try {
+      shortMapsLink = new URL(input.trim())
+    } catch {
+      setMessage("Saisissez des coordonnées valides, un lien Google Maps ou un lien maps.app.goo.gl.")
+      return
+    }
+    if (shortMapsLink.protocol !== "https:" || !["maps.app.goo.gl", "goo.gl"].includes(shortMapsLink.hostname) || (shortMapsLink.hostname === "goo.gl" && !shortMapsLink.pathname.startsWith("/maps"))) {
+      setMessage("Collez un lien Google Maps complet ou un lien maps.app.goo.gl.")
+      return
+    }
+
+    setMessage("Lecture du lien Google Maps…")
+    try {
+      const response = await fetch("/api/maps/resolve-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: shortMapsLink.toString() }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? "Impossible de lire ce lien Google Maps.")
+      await checkLocation(result.coordinates as Coordinates, result.address as string)
+    } catch (linkError) {
+      setMessage(linkError instanceof Error ? linkError.message : "Impossible de lire ce lien Google Maps.")
+    }
   }
 
   async function geocode(event: React.FormEvent<HTMLFormElement>) {
@@ -195,8 +212,8 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
         <aside className="feature-card zone-results" aria-live="polite">
           <span className="eyebrow">RÉSULTAT DE DESSERTE</span>
           <div className="zone-empty-icon"><MapPin /></div>
-          <h2>{isMutating ? "Calcul en cours…" : coordinates ? data?.status === "unavailable" ? "Données de couverture manquantes" : "Résultats de desserte" : "Choisissez une adresse"}</h2>
-          <p>{data?.status === "unavailable" ? data.reason : coordinates ? results.length ? `${data?.coveredStores ?? 0} magasin(s) ouvert(s) dans le rayon direct.` : "Aucun magasin ne possède de coordonnées GPS vérifiables." : "Choisissez un point sur Google Maps, recherchez une adresse ou collez des coordonnées."}</p>
+          <h2>{isMutating ? "Calcul en cours…" : coordinates ? data?.status === "unavailable" ? "Données de couverture manquantes" : results.length ? "Magasins dans la zone" : "Aucun magasin dans la zone" : "Choisissez une adresse"}</h2>
+          <p>{data?.status === "unavailable" ? data.reason : coordinates ? results.length ? `${results.length} magasin${results.length === 1 ? "" : "s"} ouvert${results.length === 1 ? "" : "s"} dans un rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : `Aucun magasin ouvert dans le rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : "Choisissez un point sur Google Maps, recherchez une adresse ou collez des coordonnées."}</p>
           <div className="zone-result-rule"><span>Règle de calcul</span><strong>Distance directe ≤ {DEFAULT_ZONE_RADIUS_KM} km</strong></div>
           {results.length > 0 && <div className="zone-result-list">{results.map((result) => <article className="zone-store-result" key={result.store.id}><div className={`zone-store-status zone-store-status-${result.store.status}`} /><div className="zone-store-copy"><strong>{result.store.name}</strong><small>{result.store.status === "open" ? result.withinZone ? "Dans le rayon" : "Hors rayon" : result.store.status === "closed" ? "Fermé par le responsable" : `Fermé temporairement${result.store.reason ? ` · ${result.store.reason}` : ""}`}</small></div><span>{result.distanceStraightKm?.toFixed(1)} km direct</span></article>)}</div>}
           <div className="zone-data-note"><i />{isMutating ? "Calcul des distances en cours" : "Le calcul utilise les points GPS client et magasin."}</div>

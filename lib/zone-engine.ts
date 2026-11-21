@@ -4,12 +4,13 @@ import type { Coordinates, Store, ZoneCoverageResult } from "@/lib/types"
 
 export function checkStoreCoverage(customer: Coordinates, stores: Store[]): ZoneCoverageResult[] {
   const results = stores.flatMap((store): ZoneCoverageResult[] => {
-    if (!store.coordinates) return []
+    if (!store.coordinates || store.status !== "open") return []
 
     const directDistance = distanceKm(customer, store.coordinates)
+    if (directDistance > DEFAULT_ZONE_RADIUS_KM) return []
     return [{
       store,
-      withinZone: directDistance <= DEFAULT_ZONE_RADIUS_KM,
+      withinZone: true,
       distanceStraightKm: directDistance,
       distanceRouteKm: null,
       durationMinutes: null,

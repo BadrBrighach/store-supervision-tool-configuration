@@ -20,16 +20,17 @@ export async function POST(request: Request) {
     const stores = await geocodeStoreLocations(session?.user ? await getStores() : mockStores)
     const mode = !session?.user || process.env.USE_MOCK === "true" || process.env.NODE_ENV === "development" ? "demo" : "live"
     const results = checkStoreCoverage(parsed.data.customer, stores)
-    if (!results.length) {
-      return NextResponse.json({ status: "unavailable", mode, reason: "Les coordonnées GPS des magasins ne sont pas disponibles.", stores, results: [] })
+    if (!stores.some((store) => store.coordinates)) {
+      return NextResponse.json({ status: "unavailable", mode, reason: "Les coordonnées GPS des magasins ne sont pas disponibles.", stores: [], results: [] })
     }
+    const nearbyStores = results.map((result) => result.store)
     return NextResponse.json({
       status: "ready",
       mode,
       customer: parsed.data.customer,
-      stores,
+      stores: nearbyStores,
       results,
-      coveredStores: results.filter((result) => result.withinZone && result.store.status === "open").length,
+      coveredStores: results.length,
     })
   } catch (error) {
     const status = error instanceof BackofficeConfigurationError ? 503 : error instanceof BackofficeContractMissingError ? 501 : 502
