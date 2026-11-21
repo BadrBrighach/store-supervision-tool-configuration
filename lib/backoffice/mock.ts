@@ -19,11 +19,27 @@ const directory = [
   ["gourmet-zaers", "Gourmet Zaers", "Rabat", "open"],
 ] as const
 
+const storeCoordinates: Record<string, { lat: number; lng: number }> = {
+  agadir: { lat: 30.38959467045232, lng: -9.509896627643082 },
+  targa: { lat: 31.650803540685526, lng: -8.061696923876319 },
+  "el-mazar": { lat: 31.61045949545037, lng: -8.018055721586641 },
+  "dar-bouazza": { lat: 33.51718037712549, lng: -7.804338912344012 },
+  "sidi-maarouf": { lat: 33.536062444808536, lng: -7.644549923818315 },
+  "ain-sebaa": { lat: 33.58983014200455, lng: -7.547889423816487 },
+  zenata: { lat: 33.62759994003318, lng: -7.482857223815779 },
+  temara: { lat: 33.908423425310545, lng: -6.941353923806584 },
+  sale: { lat: 34.05888841737859, lng: -6.804525923801825 },
+  tetouan: { lat: 35.57843833561273, lng: -5.336442923751889 },
+  tanger: { lat: 35.78155732445511, lng: -5.8434959237450235 },
+  "gourmet-zaers": { lat: 33.974429, lng: -6.829157 },
+}
+
 export const mockStores: Store[] = directory.map(([id, name, city, status], storeIndex) => ({
   id,
   name,
   city,
   status,
+  ...(storeCoordinates[id] ? { coordinates: storeCoordinates[id] } : {}),
   ...(status === "temp_closed" ? { reason: "Maintenance technique" } : {}),
   slots: SLOTS.map((label, slotIndex) => {
     const capacity = slotCounts[storeIndex][slotIndex]
