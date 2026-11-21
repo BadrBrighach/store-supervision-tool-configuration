@@ -11,7 +11,7 @@ const fetcher = async (url: string) => {
   return response.json() as Promise<PreferencesResponse>
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ demoMode = false }: { demoMode?: boolean }) {
   const { data, error, mutate } = useSWR("/api/preferences", fetcher)
   const [promoCode, setPromoCode] = useState<string | null>(null)
   const [refreshSeconds, setRefreshSeconds] = useState<number | null>(null)
@@ -38,8 +38,9 @@ export function SettingsScreen() {
 
   return (
     <section className="feature-page" aria-labelledby="settings-title">
-      <div className="feature-heading"><div><span className="eyebrow">CONFIGURATION ÉQUIPE</span><h1 id="settings-title">Paramètres</h1><p>Réglez l’actualisation et consultez l’état des intégrations.</p></div><button className="feature-primary" type="button" onClick={save} disabled={!data || saveState === "saving"}><Save />{saveState === "saving" ? "Enregistrement…" : "Enregistrer"}</button></div>
+      <div className="feature-heading"><div><span className="eyebrow">CONFIGURATION ÉQUIPE</span><h1 id="settings-title">Paramètres</h1><p>Réglez l’actualisation et consultez l’état des intégrations.</p></div><button className="feature-primary" type="button" onClick={save} disabled={!data || saveState === "saving" || demoMode}><Save />{demoMode ? "Démo non enregistrable" : saveState === "saving" ? "Enregistrement…" : "Enregistrer"}</button></div>
       {error && <div className="feature-alert" role="alert">{error.message}</div>}
+      {demoMode && <div className="feature-alert" role="status">Mode démo : les réglages sont fictifs et ne sont pas enregistrés.</div>}
       {saveState === "saved" && <div className="save-confirmation" role="status"><Check /> Paramètres enregistrés pour votre compte.</div>}
       {saveState === "error" && <div className="feature-alert" role="alert">L’enregistrement a échoué. Réessayez.</div>}
       <div className="settings-layout">
@@ -50,10 +51,10 @@ export function SettingsScreen() {
         </div>
         <aside className="settings-aside">
           <section className="feature-card integration-card"><span className="eyebrow">CONNEXIONS</span><h2>État des services</h2><div className="integration-row"><span className="integration-icon"><Server /></span><div><strong>API backoffice</strong><small>{data?.integrations.backofficeConfigured ? "URL et jeton présents · contrat non confirmé" : "Non configurée"}</small></div><i className={data?.integrations.backofficeConfigured ? "integration-dot integration-dot-warn" : "integration-dot"} /></div><div className="integration-row"><span className="integration-icon"><Map /></span><div><strong>Google Maps</strong><small>{data?.integrations.mapsConfigured ? "Clés configurées" : "Configuration incomplète"}</small></div><i className={data?.integrations.mapsConfigured ? "integration-dot integration-dot-ok" : "integration-dot"} /></div><p className="integration-footnote">L’URL et le jeton restent des variables serveur. Ils ne sont jamais renvoyés au navigateur.</p></section>
-          <section className="feature-card integration-card"><span className="eyebrow">SÉCURITÉ</span><h2>Accès équipe uniquement</h2><div className="security-note"><KeyRound /><p>Les sessions sont gérées côté serveur. L’inscription est désactivée tant qu’aucun domaine d’équipe n’est autorisé.</p></div></section>
+          <section className="feature-card integration-card"><span className="eyebrow">SÉCURITÉ</span><h2>{demoMode ? "Mode démonstration" : "Accès équipe uniquement"}</h2><div className="security-note"><KeyRound /><p>{demoMode ? "Sans connexion, seules les données fictives sont accessibles. Les API réelles restent protégées." : "Les sessions sont gérées côté serveur. L’inscription est désactivée tant qu’aucun domaine d’équipe n’est autorisé."}</p></div></section>
         </aside>
       </div>
-      <div className="settings-help"><CircleHelp /><p>Les paramètres sont enregistrés dans Neon et isolés par compte. Les secrets d’API se gèrent dans les variables du projet, jamais dans cette page.</p></div>
+      <div className="settings-help"><CircleHelp /><p>{demoMode ? "Les préférences de démonstration ne sont pas enregistrées. Les secrets d’API se gèrent dans les variables du projet, jamais dans cette page." : "Les paramètres sont enregistrés dans Neon et isolés par compte. Les secrets d’API se gèrent dans les variables du projet, jamais dans cette page."}</p></div>
     </section>
   )
 }

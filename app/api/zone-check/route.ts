@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { z } from "zod"
 import { auth } from "@/lib/auth"
 import { getStores } from "@/lib/backoffice/client"
+import { mockStores } from "@/lib/backoffice/mock"
 import { BackofficeConfigurationError, BackofficeContractMissingError } from "@/lib/backoffice/types"
 import { checkStoreCoverage } from "@/lib/zone-engine"
 
@@ -12,17 +13,18 @@ const requestSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const parsed = requestSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Coordonnées invalides." }, { status: 400 })
   try {
-    const stores = await getStores()
+    const stores = session?.user ? await getStores() : mockStores
+    const mode = !session?.user || process.env.USE_MOCK === "true" || process.env.NODE_ENV === "development" ? "demo" : "live"
     const results = checkStoreCoverage(parsed.data.customer, stores)
     if (!results.length) {
-      return NextResponse.json({ status: "unavailable", reason: "Les coordonnées GPS des magasins ne sont pas présentes dans les données backoffice.", stores, results: [] })
+      return NextResponse.json({ status: "unavailable", mode, reason: "Les coordonnées GPS des magasins ne sont pas disponibles.", stores, results: [] })
     }
     return NextResponse.json({
       status: "ready",
+      mode,
       customer: parsed.data.customer,
       stores,
       results,

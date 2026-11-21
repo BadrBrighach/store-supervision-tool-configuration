@@ -53,7 +53,7 @@ function occupancyFor(store: Store) {
   return totals.capacity ? Math.round((totals.reservations / totals.capacity) * 100) : 0
 }
 
-function Sidebar({ activeTab, onTabChange }: { activeTab: string; onTabChange: (tab: string) => void }) {
+function Sidebar({ activeTab, onTabChange, demoMode }: { activeTab: string; onTabChange: (tab: string) => void; demoMode: boolean }) {
   const navItems = [
     { id: "stores", label: "Magasins", icon: StoreIcon },
     { id: "zones", label: "Zone client", icon: MapPin },
@@ -86,10 +86,10 @@ function Sidebar({ activeTab, onTabChange }: { activeTab: string; onTabChange: (
           <CircleHelp aria-hidden="true" />
           <span className="sidebar-tooltip">Aide</span>
         </button>
-        <button className="sidebar-link" type="button" aria-label="Se déconnecter" title="Se déconnecter" onClick={async () => { await authClient.signOut(); window.location.assign("/sign-in") }}>
+        {!demoMode && <button className="sidebar-link" type="button" aria-label="Se déconnecter" title="Se déconnecter" onClick={async () => { await authClient.signOut(); window.location.assign("/sign-in") }}>
           <LogOut aria-hidden="true" />
           <span className="sidebar-tooltip">Se déconnecter</span>
-        </button>
+        </button>}
         <button className={`sidebar-link ${activeTab === "settings" ? "sidebar-link-active" : ""}`} type="button" onClick={() => onTabChange("settings")} aria-label="Paramètres" aria-current={activeTab === "settings" ? "page" : undefined}>
           <Settings2 aria-hidden="true" />
           <span className="sidebar-tooltip">Paramètres</span>
@@ -175,7 +175,7 @@ function StoreDetails({ store, onClose }: { store: Store; onClose: () => void })
   )
 }
 
-export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: string; userName: string }) {
+export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBrowserKey: string; userName: string; demoMode: boolean }) {
   const [activeTab, setActiveTab] = useState("stores")
   const [selectedId, setSelectedId] = useState<string | null>("sidi-maarouf")
   const [query, setQuery] = useState("")
@@ -210,7 +210,7 @@ export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: s
     const matchesQuery = `${store.name} ${store.city}`.toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr"))
     const matchesStatus = filter === "Tous les statuts" || (filter === "Ouverts" && store.status === "open") || (filter === "Fermés" && store.status === "closed") || (filter === "Fermeture temporaire" && store.status === "temp_closed")
     return matchesQuery && matchesStatus
-  }), [query, filter])
+  }), [stores, query, filter])
 
   const openCount = stores.filter((store) => store.status === "open").length
   const tempClosedCount = stores.filter((store) => store.status === "temp_closed").length
@@ -224,23 +224,23 @@ export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: s
 
   return (
     <div className="app-shell">
-      <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <Sidebar activeTab={activeTab} onTabChange={setActiveTab} demoMode={demoMode} />
       <main className="workspace" id="accueil">
         <header className="topbar">
           <div className="breadcrumb"><span>Opérations</span><ChevronRight aria-hidden="true" /><strong>{navLabels[activeTab]}</strong></div>
           <div className="topbar-actions">
             <button className="top-search" type="button" onClick={() => document.getElementById("store-search")?.focus()}><Search aria-hidden="true" /><span>Rechercher un magasin</span><kbd>⌘ K</kbd></button>
             <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell aria-hidden="true" /><i /></button>
-            <button className="profile-button" type="button" aria-label="Profil de l’équipe opérations"><span className="profile-avatar">OP</span><span className="profile-copy"><strong>{userName || "Opérations"}</strong><small>Équipe Maroc</small></span><ChevronDown aria-hidden="true" /></button>
+            <button className="profile-button" type="button" aria-label={demoMode ? "Profil de démonstration" : "Profil de l’équipe opérations"}><span className="profile-avatar">OP</span><span className="profile-copy"><strong>{userName || "Opérations"}</strong><small>{demoMode ? "Données fictives · Démo" : "Équipe Maroc"}</small></span><ChevronDown aria-hidden="true" /></button>
           </div>
         </header>
 
         {activeTab !== "stores" ? (
           <div className="feature-content">
-            {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} />}
+            {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} demoMode={demoMode} />}
             {activeTab === "orders" && <OrdersScreen />}
             {activeTab === "promos" && <PromotionsScreen />}
-            {activeTab === "settings" && <SettingsScreen />}
+            {activeTab === "settings" && <SettingsScreen demoMode={demoMode} />}
           </div>
         ) : (
           <div className="dashboard-content">
@@ -251,13 +251,13 @@ export function StoreDashboard({ mapsBrowserKey, userName }: { mapsBrowserKey: s
                 <p>Suivez l’activité de vos magasins en un coup d’œil.</p>
               </div>
               <div className="refresh-wrap">
-                <div className="refresh-caption"><span className="live-dot" /> {storeData?.mode === "demo" ? "Données fictives" : "Données backoffice"} <span className="caption-dot">·</span> actualisé à {lastRefresh.toLocaleTimeString("fr-MA", { hour: "2-digit", minute: "2-digit" })}</div>
+                <div className="refresh-caption"><span className="live-dot" /> {demoMode || storeData?.mode === "demo" ? "Données fictives" : "Données backoffice"} <span className="caption-dot">·</span> actualisé à {lastRefresh.toLocaleTimeString("fr-MA", { hour: "2-digit", minute: "2-digit" })}</div>
                 <div className="refresh-button-group">
                   <button className="refresh-button" type="button" onClick={() => { void mutateStores(); setLastRefresh(new Date()) }}><span className="refresh-icon" aria-hidden="true">↻</span> Actualiser</button>
                   <span className="refresh-separator" aria-hidden="true" />
                   <button className="refresh-frequency" type="button" onClick={() => setShowRefreshMenu((open) => !open)} aria-label="Choisir la fréquence d’actualisation" aria-expanded={showRefreshMenu}>{refreshCycle < 60 ? `${refreshCycle} s` : `${refreshCycle / 60} min`} <ChevronDown aria-hidden="true" /></button>
                 </div>
-                {showRefreshMenu && <div className="refresh-menu" role="group" aria-label="Fréquence d’actualisation">{[15, 30, 60, 300].map((seconds) => <button type="button" key={seconds} onClick={async () => { const response = await fetch("/api/preferences"); if (response.ok) { const payload = await response.json(); await fetch("/api/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload.preferences, refreshSeconds: seconds }) }); await mutatePreferences(); setRefreshCycle(seconds); setShowRefreshMenu(false) } }}>{seconds < 60 ? `${seconds} secondes` : `${seconds / 60} min`}{refreshCycle === seconds && <Check aria-hidden="true" />}</button>)}</div>}
+                {showRefreshMenu && <div className="refresh-menu" role="group" aria-label="Fréquence d’actualisation">{[15, 30, 60, 300].map((seconds) => <button type="button" key={seconds} onClick={async () => { if (!demoMode) { const response = await fetch("/api/preferences"); if (response.ok) { const payload = await response.json(); await fetch("/api/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload.preferences, refreshSeconds: seconds }) }); await mutatePreferences() } } setRefreshCycle(seconds); setShowRefreshMenu(false) }}>{seconds < 60 ? `${seconds} secondes` : `${seconds / 60} min`}{refreshCycle === seconds && <Check aria-hidden="true" />}</button>)}</div>}
               </div>
             </div>
 

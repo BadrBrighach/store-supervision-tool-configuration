@@ -19,7 +19,12 @@ async function getUserId() {
 
 export async function GET() {
   const userId = await getUserId()
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!userId) {
+    return NextResponse.json({
+      preferences: { promoCode: "OFFRE 1ÈRE COMMANDE", refreshSeconds: 30, zoneMode: "route" },
+      integrations: { backofficeConfigured: false, mapsConfigured: false },
+    })
+  }
 
   const [saved] = await db.select().from(opsPreferences).where(eq(opsPreferences.userId, userId)).limit(1)
   return NextResponse.json({

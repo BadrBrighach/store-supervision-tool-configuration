@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { opsPreferences } from "@/lib/db/schema"
 import { getOrdersByPromo } from "@/lib/backoffice/client"
+import { demoPromotionOrders } from "@/lib/backoffice/mock"
 import { BackofficeConfigurationError, BackofficeContractMissingError } from "@/lib/backoffice/types"
 import { findPossiblePromoAbuse } from "@/lib/ops-domain"
 import type { PromotionOrder } from "@/lib/types"
@@ -12,7 +13,16 @@ import { DEFAULT_PROMO_CODE } from "@/lib/constants"
 
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!session?.user) {
+    const promotions = findPossiblePromoAbuse(demoPromotionOrders)
+    return NextResponse.json({
+      mode: "demo",
+      promoCode: DEFAULT_PROMO_CODE,
+      promoOrderCount: demoPromotionOrders.length,
+      implicatedAccounts: new Set(promotions.flatMap((group) => group.orders.map((order) => order.customerId))).size,
+      promotions,
+    })
+  }
 
   const [preferences] = await db.select({ promoCode: opsPreferences.promoCode }).from(opsPreferences).where(eq(opsPreferences.userId, session.user.id)).limit(1)
   const promoCode = preferences?.promoCode ?? DEFAULT_PROMO_CODE

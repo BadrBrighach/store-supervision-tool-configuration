@@ -99,7 +99,7 @@ function ZoneMap({
   )
 }
 
-export function ZoneChecker({ mapsBrowserKey }: { mapsBrowserKey: string }) {
+export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserKey: string; demoMode?: boolean }) {
   const [input, setInput] = useState("")
   const [addressQuery, setAddressQuery] = useState("")
   const [address, setAddress] = useState("")
@@ -173,7 +173,7 @@ export function ZoneChecker({ mapsBrowserKey }: { mapsBrowserKey: string }) {
     <section className="feature-page" aria-labelledby="zones-title">
       <div className="feature-heading">
         <div><span className="eyebrow">COUVERTURE DE LIVRAISON</span><h1 id="zones-title">Vérifier une zone client</h1><p>Comparez le point client aux coordonnées Google Maps de chaque magasin.</p></div>
-        <span className="data-badge data-badge-muted"><i /> API backoffice à connecter</span>
+        <span className={demoMode ? "data-badge data-badge-demo" : "data-badge data-badge-muted"}><i /> {demoMode ? "Démonstration" : "API backoffice à connecter"}</span>
       </div>
       <div className="zone-layout">
         <section className="feature-card zone-controls" aria-label="Adresse à vérifier">
@@ -183,10 +183,11 @@ export function ZoneChecker({ mapsBrowserKey }: { mapsBrowserKey: string }) {
             <label htmlFor="zone-coordinates">Coordonnées ou lien Google Maps</label>
             <div className="input-with-action"><input id="zone-coordinates" value={input} onChange={(event) => setInput(event.target.value)} placeholder="33.5731, -7.5898 ou lien Maps" /><button type="submit" className="icon-button" aria-label="Charger les coordonnées"><Search /></button></div>
           </form>
-          <form className="geocode-form" onSubmit={geocode}>
+          {!demoMode && <form className="geocode-form" onSubmit={geocode}>
             <label htmlFor="zone-address">Adresse à géocoder</label>
             <div className="input-with-action"><input id="zone-address" value={addressQuery} onChange={(event) => setAddressQuery(event.target.value)} placeholder="Adresse, quartier ou ville" minLength={3} /><button type="submit" className="icon-button" aria-label="Géocoder l’adresse" disabled={!addressQuery.trim()}><Search /></button></div>
-          </form>
+          </form>}
+          {demoMode && <p className="field-help">Le géocodage et les coordonnées réelles sont désactivés en mode démo.</p>}
           <div className="zone-form-actions"><button type="button" className="feature-secondary" onClick={useCurrentLocation}><Crosshair /> Utiliser ma position</button><span>Les adresses Places sont limitées au Maroc.</span></div>
           {(message || error) && <p className="feature-message" role="status">{error?.message ?? message}</p>}
           {coordinates && <div className="location-summary"><MapPin /><div><strong>{address || "Point sélectionné"}</strong><small>{coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}</small></div></div>}
