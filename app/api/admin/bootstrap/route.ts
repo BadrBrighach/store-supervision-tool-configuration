@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     await auth.api.signUpEmail({
       body: {
         email: ADMIN_EMAIL,
-        name: "Administrateur",
+        name: "Équipe opérations",
         password,
         username: "admin",
       },

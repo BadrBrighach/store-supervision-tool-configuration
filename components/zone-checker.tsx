@@ -78,14 +78,14 @@ function ZoneMap({
             if (position) onSelect({ lat: position.lat, lng: position.lng }, "Point choisi sur la carte")
           }}
         >
-          {location && <AdvancedMarker position={location} title="Adresse client">
-            <span className="map-client-marker" aria-label="Adresse du client" />
+          {location && <AdvancedMarker position={location} title="Localisation du client">
+            <span className="map-client-marker" role="img" aria-label="Localisation du client">🧍</span>
           </AdvancedMarker>}
           {stores.filter((store) => store.coordinates).map((store) => {
             const result = results.find((candidate) => candidate.store.id === store.id)
             const tone = store.status !== "open" ? "closed" : result?.withinZone ? "covered" : "outside"
             return <AdvancedMarker key={store.id} position={store.coordinates!} title={`${store.name} · ${store.city}`}>
-              <span className={`map-store-marker map-store-marker-${tone}`}>{store.name.charAt(0)}</span>
+              <span className={`map-store-marker map-store-marker-${tone}`} role="img" aria-label={`${store.name} · magasin Carrefour`}>🏬</span>
             </AdvancedMarker>
           })}
           {location && <Circle center={location} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: "#5e9d72", fillOpacity: 0.08, strokeColor: "#5e9d72", strokeOpacity: 0.45, strokeWeight: 1 }} />}

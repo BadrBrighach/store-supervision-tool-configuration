@@ -5,12 +5,13 @@ import { auth } from "@/lib/auth"
 
 export default async function Page() {
   const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) redirect("/sign-in")
 
   return (
     <StoreDashboard
       mapsBrowserKey={process.env.GOOGLE_MAPS_BROWSER_KEY ?? ""}
-      userName={session?.user.name ?? "Visiteur démo"}
-      demoMode={!session?.user}
+      userName="Équipe opérations"
+      demoMode={false}
     />
   )
 }

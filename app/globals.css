@@ -620,6 +620,11 @@ button { color: inherit; }
 .auth-switch { margin: 20px 0 0; color: #838c84; text-align: center; font-size: 10px; }
 .auth-switch a { color: #457650; font-weight: 650; text-decoration: none; }
 .auth-security { margin: 24px 0 0; padding-top: 13px; border-top: 1px solid #eff1ef; color: #a2a9a2; text-align: center; font-size: 9px; }
+.map-client-marker, .map-store-marker { display: grid; width: 36px; height: 36px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 2px 9px #263d2c36; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 21px; line-height: 1; }
+.map-client-marker { background: #e8f3e9; }
+.map-store-marker-covered { background: #eef7ef; }
+.map-store-marker-outside { background: #fff5e8; }
+.map-store-marker-closed { background: #f4eeee; }
 
 @media (max-width: 950px) {
   .feature-content { padding: 25px 20px 32px; }
