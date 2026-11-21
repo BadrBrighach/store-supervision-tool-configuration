@@ -238,7 +238,11 @@ export function StoreDashboard() {
               </div>
               <div className="refresh-wrap">
                 <div className="refresh-caption"><span className="live-dot" /> Données fictives <span className="caption-dot">·</span> actualisé à {lastRefresh.toLocaleTimeString("fr-MA", { hour: "2-digit", minute: "2-digit" })}</div>
-                <button className="refresh-button" type="button" onClick={() => setLastRefresh(new Date())}><span className="refresh-icon">↻</span> Actualiser <span className="refresh-separator" /><span onClick={(event) => { event.stopPropagation(); setShowRefreshMenu((open) => !open) }} role="button" tabIndex={0} aria-label="Choisir la fréquence" className="refresh-frequency">{refreshCycle} s <ChevronDown aria-hidden="true" /></span></button>
+                <div className="refresh-button-group">
+                  <button className="refresh-button" type="button" onClick={() => setLastRefresh(new Date())}><span className="refresh-icon" aria-hidden="true">↻</span> Actualiser</button>
+                  <span className="refresh-separator" aria-hidden="true" />
+                  <button className="refresh-frequency" type="button" onClick={() => setShowRefreshMenu((open) => !open)} aria-label="Choisir la fréquence d’actualisation" aria-expanded={showRefreshMenu}>{refreshCycle} s <ChevronDown aria-hidden="true" /></button>
+                </div>
                 {showRefreshMenu && <div className="refresh-menu" role="group" aria-label="Fréquence d’actualisation">{[15, 30, 60].map((seconds) => <button type="button" key={seconds} onClick={() => { setRefreshCycle(seconds); setShowRefreshMenu(false) }}>{seconds} secondes{refreshCycle === seconds && <Check aria-hidden="true" />}</button>)}</div>}
               </div>
             </div>

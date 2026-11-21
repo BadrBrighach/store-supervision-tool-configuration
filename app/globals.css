@@ -211,10 +211,11 @@ button { color: inherit; }
 .refresh-caption { display: flex; align-items: center; justify-content: flex-end; gap: 5px; color: #8b8e95; font-size: 9px; margin-bottom: 8px; }
 .live-dot, .footer-live { width: 6px; height: 6px; background: #66a984; border-radius: 50%; }
 .caption-dot { color: #b4b6bb; }
-.refresh-button { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border: 1px solid #e4e5e8; border-radius: 9px; background: #fff; font-size: 10px; color: #404249; cursor: pointer; }
+.refresh-button-group { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 9px; border: 1px solid #e4e5e8; border-radius: 9px; background: #fff; }
+.refresh-button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0; border: 0; background: transparent; font-size: 10px; color: #404249; cursor: pointer; }
 .refresh-icon { font-size: 17px; color: #85888f; line-height: 1; }
-.refresh-separator { width: 1px; height: 15px; background: #e7e8ea; margin-left: 2px; }
-.refresh-frequency { display: inline-flex; align-items: center; gap: 3px; color: #73767d; cursor: pointer; }
+.refresh-separator { width: 1px; height: 15px; background: #e7e8ea; }
+.refresh-frequency { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: transparent; color: #73767d; cursor: pointer; font-size: 10px; }
 .refresh-frequency svg { width: 12px; height: 12px; }
 .refresh-menu { position: absolute; z-index: 4; right: 0; top: 62px; width: 158px; padding: 5px; border: 1px solid #e6e7e9; border-radius: 10px; background: white; box-shadow: 0 12px 28px #20212518; }
 .refresh-menu button { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: transparent; border-radius: 6px; padding: 9px 8px; font-size: 10px; cursor: pointer; text-align: left; }
@@ -258,8 +259,9 @@ button { color: inherit; }
 .store-search input::placeholder { color: #a3a5ab; }
 .status-filter { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #73767d; font-size: 9px; cursor: pointer; }
 .status-filter svg { width: 12px; height: 12px; }
-.store-table-header, .store-row { display: grid; grid-template-columns: minmax(145px, 1.18fr) minmax(112px, 1.2fr) minmax(83px, .8fr) minmax(90px, .85fr) 20px; gap: 8px; align-items: center; }
+.store-table-header, .store-row { display: grid; grid-template-columns: 30px minmax(112px, 1.15fr) minmax(112px, 1.2fr) minmax(83px, .8fr) minmax(90px, .85fr) 20px; gap: 8px; align-items: center; }
 .store-table-header { height: 28px; padding: 0 16px; color: #a0a2a8; background: #fafafa; font-size: 8px; letter-spacing: .055em; font-weight: 650; }
+.store-table-header span:first-child { grid-column: 1 / span 2; }
 .store-row { width: 100%; min-height: 52px; padding: 6px 16px; text-align: left; border: 0; border-bottom: 1px solid #f1f1f2; background: white; cursor: pointer; transition: background .14s; }
 .store-row:hover, .store-row-selected { background: #f8faf9; }
 .store-row-selected { box-shadow: inset 2px 0 #709b7b; }
@@ -395,7 +397,8 @@ button { color: inherit; }
 @media (max-width: 1100px) {
   .workspace { padding-left: 22px; padding-right: 22px; }
   .main-grid { grid-template-columns: minmax(0, 1.45fr) minmax(260px, .9fr); }
-  .store-table-header, .store-row { grid-template-columns: minmax(126px, 1.1fr) minmax(95px, 1fr) minmax(76px, .65fr) minmax(80px, .75fr) 16px; gap: 5px; padding-left: 10px; padding-right: 10px; }
+  .store-table-header, .store-row { grid-template-columns: 28px minmax(100px, 1.1fr) minmax(95px, 1fr) minmax(76px, .65fr) minmax(80px, .75fr) 16px; gap: 5px; padding-left: 10px; padding-right: 10px; }
+  .store-table-header span:first-child { grid-column: 1 / span 2; }
   .store-status-cell { font-size: 8px; }
   .mini-progress { width: 30px; }
   .stats-grid { gap: 9px; }
@@ -435,7 +438,8 @@ button { color: inherit; }
   .right-column { display: flex; }
   .occupancy-card { order: 2; }
   .details-panel, .empty-details { order: 1; }
-  .store-table-header, .store-row { grid-template-columns: minmax(120px, 1.2fr) minmax(88px, .9fr) 20px; }
+  .store-table-header, .store-row { grid-template-columns: 27px minmax(110px, 1.2fr) minmax(88px, .9fr) 20px; }
+  .store-table-header span:first-child { grid-column: 1 / span 2; }
   .store-table-header span:nth-child(3), .store-table-header span:nth-child(4), .store-row .store-slots-cell, .store-row .store-occupancy-cell { display: none; }
   .store-status-cell { font-size: 8px; }
   .store-name-cell { gap: 7px; }
