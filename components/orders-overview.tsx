@@ -72,7 +72,7 @@ function statusLabel(status: string) {
   return status || "Inconnue"
 }
 
-export function OrdersOverview() {
+export function OrdersOverview({ searchQuery = "" }: { searchQuery?: string }) {
   const [selectedDay, setSelectedDay] = useState("")
   const { data, error, isLoading, mutate } = useSWR<DailySummary>(`/api/overview${selectedDay ? `?date=${encodeURIComponent(selectedDay)}` : ""}`, fetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
   const activeDay = selectedDay || data?.selectedDay || ""
@@ -90,6 +90,8 @@ export function OrdersOverview() {
     return reasons
   }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]) : []
   const topCancellationReason = cancellationReasons[0]
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase("fr")
+  const filteredOrders = (data?.orders ?? []).filter((order) => !normalizedQuery || [order.orderNumber, order.store, order.status, order.deliveryType].some((value) => value.toLocaleLowerCase("fr").includes(normalizedQuery)))
 
   return (
     <section className="overview-page" aria-labelledby="overview-title">
@@ -128,9 +130,9 @@ export function OrdersOverview() {
 
         <div className="overview-layout">
           <section className="overview-panel overview-timeline" aria-labelledby="timeline-title">
-            <div className="overview-panel-heading"><div><div className="panel-title-line"><h2 id="timeline-title">Déroulé de la journée</h2><span className="count-badge">{data.orders.length}</span></div><p>Classées de la première à la dernière commande</p></div><span className="overview-day-caption">{displayDate(data.selectedDay)}</span></div>
-            <div className="timeline-list">
-              {data.orders.map((order, index) => {
+            <div className="overview-panel-heading"><div><div className="panel-title-line"><h2 id="timeline-title">{normalizedQuery ? "Résultats de recherche" : "Déroulé de la journée"}</h2><span className="count-badge">{filteredOrders.length}</span></div><p>Classées de la première à la dernière commande</p></div><span className="overview-day-caption">{displayDate(data.selectedDay)}</span></div>
+            <div className="timeline-list" aria-live="polite">
+              {filteredOrders.map((order, index) => {
                 const cancelled = statusLabel(order.status) === "Annulée"
                 const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(order.orderTimestamp))
                 return <article className="timeline-order" key={`${order.orderNumber}-${index}`}>
@@ -144,7 +146,7 @@ export function OrdersOverview() {
                   <strong className="timeline-amount">{money(order.totalPaid || (cancelled ? 0 : order.initialAmount))}</strong>
                 </article>
               })}
-              {!data.orders.length && <div className="overview-empty">Aucune commande enregistrée ce jour-là.</div>}
+              {!filteredOrders.length && <div className="overview-empty">{normalizedQuery ? "Aucune commande ne correspond à votre recherche." : "Aucune commande enregistrée ce jour-là."}</div>}
             </div>
           </section>
 

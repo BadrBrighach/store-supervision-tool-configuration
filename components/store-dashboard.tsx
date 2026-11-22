@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { authClient } from "@/lib/auth-client"
 import { OrdersOverview } from "@/components/orders-overview"
 import { ZoneChecker } from "@/components/zone-checker"
@@ -54,7 +54,25 @@ function Sidebar({ activeTab, onTabChange, demoMode }: { activeTab: string; onTa
 
 export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBrowserKey: string; userName: string; demoMode: boolean }) {
   const [activeTab, setActiveTab] = useState("stores")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [openMenu, setOpenMenu] = useState<"notifications" | "profile" | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const navLabels: Record<string, string> = { stores: "Vue d’ensemble", zones: "Zone client", orders: "Commandes", promos: "Chasseurs de promo", capacity: "Capacité magasin", settings: "Paramètres" }
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+      if (event.key === "Escape") {
+        setOpenMenu(null)
+        searchRef.current?.blur()
+      }
+    }
+    window.addEventListener("keydown", handleShortcut)
+    return () => window.removeEventListener("keydown", handleShortcut)
+  }, [])
 
   return (
     <div className="app-shell">
@@ -63,12 +81,18 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
         <header className="topbar">
           <div className="breadcrumb"><span>Opérations</span><ChevronRight aria-hidden="true" /><strong>{navLabels[activeTab]}</strong></div>
           <div className="topbar-actions">
-            <button className="top-search" type="button" onClick={() => document.getElementById("store-search")?.focus()}><Search aria-hidden="true" /><span>Rechercher une commande</span><kbd>⌘ K</kbd></button>
-            <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell aria-hidden="true" /><i /></button>
-            <button className="profile-button" type="button" aria-label={demoMode ? "Profil de démonstration" : "Profil de l’équipe opérations"}><span className="profile-avatar">OP</span><span className="profile-copy"><strong>{userName || "Opérations"}</strong><small>{demoMode ? "Données fictives · Démo" : "Équipe opérations"}</small></span><ChevronDown aria-hidden="true" /></button>
+            <label className="top-search"><Search aria-hidden="true" /><span className="sr-only">Rechercher une commande</span><input ref={searchRef} type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); if (activeTab !== "stores") setActiveTab("stores") }} placeholder="Rechercher une commande" aria-label="Rechercher une commande" /><kbd>⌘ K</kbd></label>
+            <div className="header-menu-wrap">
+              <button className="icon-button notification-button" type="button" aria-label="Notifications" aria-expanded={openMenu === "notifications"} onClick={() => setOpenMenu(openMenu === "notifications" ? null : "notifications")}><Bell aria-hidden="true" /><i /></button>
+              {openMenu === "notifications" && <div className="header-popover notification-popover" role="status"><strong>Notifications</strong><p>Vos alertes opérationnelles sont à jour.</p><button type="button" onClick={() => setOpenMenu(null)}>Fermer</button></div>}
+            </div>
+            <div className="header-menu-wrap">
+              <button className="profile-button" type="button" aria-label={demoMode ? "Profil de démonstration" : "Profil de l’équipe opérations"} aria-expanded={openMenu === "profile"} onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}><span className="profile-avatar">OP</span><span className="profile-copy"><strong>{userName || "Opérations"}</strong><small>{demoMode ? "Données fictives · Démo" : "Équipe opérations"}</small></span><ChevronDown aria-hidden="true" /></button>
+              {openMenu === "profile" && <div className="header-popover profile-popover"><strong>{userName || "Opérations"}</strong><span>{demoMode ? "Mode démonstration" : "Équipe opérations"}</span><button type="button" onClick={() => { setActiveTab("settings"); setOpenMenu(null) }}>Paramètres</button>{!demoMode && <button type="button" onClick={async () => { await authClient.signOut(); window.location.assign("/sign-in") }}>Se déconnecter</button>}</div>}
+            </div>
           </div>
         </header>
-        {activeTab === "stores" ? <OrdersOverview /> : (
+        {activeTab === "stores" ? <OrdersOverview searchQuery={searchQuery} /> : (
           <div className="feature-content">
             {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} demoMode={demoMode} />}
             {activeTab === "orders" && <OrdersScreen mapsBrowserKey={mapsBrowserKey} />}
