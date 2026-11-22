@@ -62,6 +62,19 @@ function isUniqueConstraintError(error: unknown) {
 }
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin")
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")
+
+  try {
+    if (!origin || !host || new URL(origin).host.toLowerCase() !== host.toLowerCase()) {
+      return Response.json({ message: "Requête refusée." }, { status: 403 })
+    }
+  } catch {
+    return Response.json({ message: "Requête refusée." }, { status: 403 })
+  }
+
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return Response.json({ message: "Format de requête invalide." }, { status: 415 })
   }
