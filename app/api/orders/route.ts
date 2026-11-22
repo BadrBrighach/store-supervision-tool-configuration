@@ -40,10 +40,10 @@ export async function GET(request: Request) {
       return Object.entries(raw).find(([key, value]) => value?.trim() && normalizedKeys.includes(key.toLocaleLowerCase("fr").replace(/[^a-z0-9]/g, "")))?.[1]?.trim() ?? ""
     }
     const customerFields = (raw: Record<string, string>) => {
-      const customerName = firstValue(raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Nom Client", "Nom du client", "Nom", "Customer"])
-        || [firstValue(raw, ["Customer First Name", "First Name", "Prénom", "Prenom"]), firstValue(raw, ["Customer Last Name", "Last Name", "Nom de famille"])].filter(Boolean).join(" ")
-      const customerPhone = firstValue(raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone", "Téléphone", "Telephone", "Numéro de téléphone", "Mobile"])
-      const customerEmail = firstValue(raw, ["Customer Email", "Email", "Customer email", "E-mail"])
+      const customerName = firstValue(raw, ["Customer Name", "Customer Full Name", "Customer FullName", "Client Name", "Client Full Name", "Full Name", "Nom Client", "Nom du client", "Nom", "Customer", "Client"])
+        || [firstValue(raw, ["Customer First Name", "Client First Name", "First Name", "First_Name", "Prénom", "Prenom"]), firstValue(raw, ["Customer Last Name", "Client Last Name", "Last Name", "Last_Name", "Nom de famille"])].filter(Boolean).join(" ")
+      const customerPhone = firstValue(raw, ["Customer Phone", "Customer Phone Number", "Customer Mobile", "Client Phone", "Client Telephone", "Phone Number", "Phone_Number", "Phone", "Customer phone", "Téléphone", "Telephone", "Numéro de téléphone", "Mobile"])
+      const customerEmail = firstValue(raw, ["Customer Email", "Client Email", "Email", "Customer email", "E-mail"])
       return { customerName, customerPhone, customerEmail }
     }
     const orders = allOrders

@@ -1,7 +1,7 @@
 "use client"
 
 import useSWR from "swr"
-import { AlertTriangle, BadgePercent, MapPin, RefreshCw, UserRound } from "lucide-react"
+import { AlertTriangle, BadgePercent, MapPin, RefreshCw } from "lucide-react"
 import { distanceKm } from "@/lib/ops-domain"
 import type { PromotionAnalysisResponse } from "@/lib/types"
 
@@ -17,7 +17,6 @@ export function PromotionsScreen() {
   const isDemo = data?.mode === "demo"
   const taggedOrders = data?.fraudTaggedOrders ?? []
   const nearbyClusters = data?.nearbyClusters ?? []
-  const customerActivity = data?.customerActivity ?? []
 
   return (
     <section className="feature-page" aria-labelledby="promos-title">
@@ -29,20 +28,8 @@ export function PromotionsScreen() {
       <div className="promo-summary-grid">
         <article className="feature-card promo-summary"><span className="feature-icon feature-icon-amber"><BadgePercent /></span><small>OFFRE 1ÈRE COMMANDE</small><strong className="promo-summary-code">{data?.firstOrderPromoAvailable ? data.promoCode : "Non vérifiable"}</strong><span>{data?.firstOrderPromoAvailable ? "Code présent dans la source" : "Code promo absent de Redash"}</span></article>
         <article className="feature-card promo-summary"><span className="feature-icon feature-icon-green"><MapPin /></span><small>COMMANDES AVEC GPS</small><strong>{isLoading ? "…" : data?.nearbyOrderCount ?? 0}</strong><span>Commandes non annulées avec coordonnées</span></article>
-        <article className="feature-card promo-summary"><span className="feature-icon feature-icon-red"><UserRound /></span><small>CLIENTS AVEC COMMANDES RÉPÉTÉES</small><strong>{isLoading ? "…" : customerActivity.length}</strong><span>Regroupement par identifiant client · signal à vérifier</span></article>
       </div>
-      <div className="review-note"><AlertTriangle /><p>{data?.firstOrderPromoAvailable ? "Les clients et commandes répétées sont regroupés par identifiant. Un code promo est compté seulement s’il apparaît dans Redash et correspond au code suivi." : "Le code promo n’est pas disponible dans Redash. Le suivi des clients reste utile, mais ne permet pas de confirmer une réutilisation d’offre."}</p></div>
-
-      <div className="feature-result-header"><div><span className="eyebrow">SUIVI SIMPLE PAR CLIENT</span><h2>Clients qui reviennent</h2></div></div>
-      <div className="feature-card customer-activity-panel">
-        <div className="customer-activity-heading"><UserRound aria-hidden="true" /><div><strong>Une ligne par client</strong><span>Les commandes actives sont rapprochées avec l’identifiant Redash.</span></div></div>
-        {customerActivity.length > 0 ? <div className="customer-activity-list">{customerActivity.map((customer) => <article className="customer-activity-row" key={customer.customerId}>
-          <div><strong>{customer.customerName || `Client ${customer.customerId}`}</strong><small>ID {customer.customerId}{customer.customerPhone ? ` · ${customer.customerPhone}` : ""}</small></div>
-          <span><b>{customer.orderCount}</b> commandes</span>
-          <span className={customer.promoOrderCount ? "customer-promo-count customer-promo-count-active" : "customer-promo-count"}><b>{customer.promoOrderCount}</b> avec le code suivi</span>
-          <small>Dernière · {customer.latestOrderDate}</small>
-        </article>)}</div> : <div className="customer-activity-empty">{isLoading ? "Analyse des commandes…" : "Aucun client avec plusieurs commandes actives dans la source."}</div>}
-      </div>
+      <div className="review-note"><AlertTriangle /><p>{data?.firstOrderPromoAvailable ? "Les commandes proches sont regroupées à partir des coordonnées GPS. Un code promo est compté uniquement s’il apparaît dans Redash." : "Le code promo n’est pas disponible dans Redash. Le rapprochement géographique reste utile, mais ne permet pas de confirmer une réutilisation d’offre."}</p></div>
 
       <div className="feature-result-header"><div><span className="eyebrow">ANALYSE GÉOGRAPHIQUE</span><h2>Commandes dans le même secteur</h2></div>{isDemo && <span className="data-badge data-badge-demo"><i /> Données de démonstration</span>}</div>
       {nearbyClusters.map((cluster, index) => (

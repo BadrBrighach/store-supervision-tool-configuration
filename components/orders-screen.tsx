@@ -122,7 +122,7 @@ export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
         </article>
       ))}
       {!search && <div className="feature-card empty-state"><PackageSearch /><strong>Recherche reliée aux commandes Redash</strong><p>Collez le numéro de commande ou l’identifiant client pour afficher les informations disponibles.</p></div>}
-      <p className="feature-footnote">Les détails live affichent uniquement les champs présents dans Redash. Les coordonnées GPS sont disponibles, mais l’adresse complète, les coordonnées client, les articles et le code promo ne figurent pas dans cette source.</p>
+      <p className="feature-footnote">Les détails live affichent uniquement les champs présents dans Redash. Les coordonnées GPS sont disponibles, mais l’adresse complète, les articles et le code promo ne figurent pas dans cette source.</p>
     </section>
   )
 }

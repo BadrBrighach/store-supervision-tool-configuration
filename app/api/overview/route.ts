@@ -87,17 +87,20 @@ export async function GET(request: Request) {
 
   try {
     const { orders: allOrders } = await getRedashOrders()
-    const days = [...new Set(allOrders.map((order) => order.orderDate))].sort()
-    const selectedDay = requestedDay ?? days.at(-1)
-    if (!selectedDay || !days.includes(selectedDay)) {
-      return NextResponse.json({ error: "Aucune commande trouvée pour cette date." }, { status: 404 })
-    }
+    const deliveryOrders = allOrders.flatMap((order) => {
+      const deliveryDate = parseDeliveryDate(order.deliveryDay)
+      return deliveryDate ? [{ order, deliveryDate }] : []
+    })
+    const today = todayInMorocco()
+    const days = [...new Set([today, ...deliveryOrders.map((entry) => entry.deliveryDate)])].sort()
+    const selectedDay = requestedDay ?? today
 
-    const orders = allOrders
-      .filter((order) => order.orderDate === selectedDay)
+    const orders = deliveryOrders
+      .filter((entry) => entry.deliveryDate === selectedDay)
+      .map((entry) => entry.order)
       .sort((a, b) => a.orderTimestamp - b.orderTimestamp || a.orderNumber.localeCompare(b.orderNumber))
     const previousDay = dateOffset(selectedDay, -7)
-    const comparisonOrders = allOrders.filter((order) => order.orderDate === previousDay)
+    const comparisonOrders = deliveryOrders.filter((entry) => entry.deliveryDate === previousDay).map((entry) => entry.order)
     const activeOrders = orders.filter((order) => !isCancelledStatus(order.status))
     const metrics = metricsFor(orders)
     const funnel = funnelStages.map((label, index) => ({ label, count: orders.filter((order) => stageFor(order.status) === index).length }))

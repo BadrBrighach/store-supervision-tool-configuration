@@ -1,52 +1,14 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import useSWRMutation from "swr/mutation"
-import { APIProvider, AdvancedMarker, Circle, Map, useMapsLibrary } from "@vis.gl/react-google-maps"
+import { APIProvider, AdvancedMarker, Circle, Map } from "@vis.gl/react-google-maps"
 import { Crosshair, MapPin, Search } from "lucide-react"
 import { DEFAULT_ZONE_RADIUS_KM } from "@/lib/constants"
 import { parseCoordinates } from "@/lib/ops-domain"
 import type { Coordinates, Store, ZoneCheckResponse, ZoneCoverageResult } from "@/lib/types"
 
 const defaultCenter: Coordinates = { lat: 33.5731, lng: -7.5898 }
-
-type PlaceSelectEvent = Event & {
-  placePrediction?: {
-    toPlace: () => {
-      fetchFields: (options: { fields: string[] }) => Promise<void>
-      formattedAddress?: string | null
-      location?: { lat: () => number; lng: () => number } | null
-    }
-  }
-}
-
-function PlaceSearch({ onSelect }: { onSelect: (coordinates: Coordinates, address: string) => void }) {
-  const places = useMapsLibrary("places")
-  const hostRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!places || !hostRef.current) return
-    const autocomplete = new places.PlaceAutocompleteElement({ includedRegionCodes: ["ma"] })
-    autocomplete.placeholder = "Saisir une adresse au Maroc"
-    autocomplete.includedRegionCodes = ["ma"]
-    const handleSelect = async (event: Event) => {
-      const prediction = (event as PlaceSelectEvent).placePrediction
-      if (!prediction) return
-      const place = prediction.toPlace()
-      await place.fetchFields({ fields: ["formattedAddress", "location"] })
-      if (!place.location) return
-      onSelect({ lat: place.location.lat(), lng: place.location.lng() }, place.formattedAddress ?? "Adresse sélectionnée")
-    }
-    autocomplete.addEventListener("gmp-select", handleSelect)
-    hostRef.current.replaceChildren(autocomplete)
-    return () => {
-      autocomplete.removeEventListener("gmp-select", handleSelect)
-      autocomplete.remove()
-    }
-  }, [places, onSelect])
-
-  return <div className="places-host" ref={hostRef} aria-label="Rechercher une adresse" />
-}
 
 function ZoneMap({
   apiKey,
@@ -66,7 +28,6 @@ function ZoneMap({
   return (
     <APIProvider apiKey={apiKey}>
       <div className="zone-map-frame">
-        <div className="zone-map-search"><PlaceSearch onSelect={onSelect} /></div>
         <Map
           center={center}
           defaultZoom={11}
