@@ -85,7 +85,7 @@ export type ZoneCoverageResult = {
 
 export type ZoneCheckResponse = {
   status: "ready" | "unavailable"
-  mode?: ZoneMode
+  mode?: "demo" | "live"
   reason?: string
   customer?: Coordinates
   stores: Store[]

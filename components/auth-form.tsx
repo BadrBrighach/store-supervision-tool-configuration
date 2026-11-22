@@ -23,7 +23,9 @@ export function AuthForm() {
           body: JSON.stringify({ password }),
         })
         if (!bootstrap.ok) {
-          setError("Nom d’utilisateur ou mot de passe invalide.")
+          setError(bootstrap.status === 401
+            ? "Le mot de passe d’initialisation ne correspond pas à l’environnement Preview."
+            : "Impossible d’initialiser le compte dans cette version. Vérifiez la base de données de l’environnement Preview.")
           return
         }
       }

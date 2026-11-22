@@ -6,7 +6,7 @@ Outil interne responsive pour superviser les magasins et créneaux, vérifier un
 
 L’API backoffice et ses exemples JSON n’ont pas encore été fournis. Le dépôt ne devine donc ni ses endpoints, ni les noms/types de champs : `lib/backoffice/client.ts` garde les opérations derrière une frontière unique et retourne des données synthétiques en mode démo. Le mode démo est actif par défaut en développement et se contrôle avec `USE_MOCK=true`; en production, ne l’activer que pour une démonstration. Si `USE_MOCK=false`, les appels backoffice renvoient une erreur explicite tant que le contrat n’est pas ajouté.
 
-Les jeux synthétiques sont exclusivement dans `lib/backoffice/mock.ts` et portent des identifiants `DEMO-*` / adresses `example.test`. Ils ne sont pas des commandes, clients, magasins géolocalisés ou mesures opérationnelles réels. Les fixtures de magasins n’incluent volontairement pas de coordonnées : la vérification de zone attend les coordonnées ou polygones exacts fournis par le backoffice.
+Les jeux synthétiques sont exclusivement dans `lib/backoffice/mock.ts` et portent des identifiants `DEMO-*` / adresses `example.test`. Les magasins ont un répertoire local de coordonnées utilisé pour afficher les points et fournir un résultat de zone indicatif lorsque le backoffice n’est pas configuré. Les statuts, créneaux, commandes et coordonnées de couverture ne remplacent pas une validation opérationnelle du backoffice; les résultats locaux sont signalés comme indicatifs.
 
 ## Fonctionnalités
 

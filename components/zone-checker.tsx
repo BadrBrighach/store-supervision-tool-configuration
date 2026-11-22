@@ -182,6 +182,7 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
 
   const stores = data?.stores ?? []
   const results = data?.results ?? []
+  const localStoreDirectory = data?.mode === "demo"
   const handleMapSelect = useCallback((point: Coordinates, label?: string) => {
     void checkLocation(point, label)
   }, [checkLocation])
@@ -190,7 +191,7 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
     <section className="feature-page" aria-labelledby="zones-title">
       <div className="feature-heading">
         <div><span className="eyebrow">COUVERTURE DE LIVRAISON</span><h1 id="zones-title">Vérifier une zone client</h1><p>Comparez le point client aux coordonnées Google Maps de chaque magasin.</p></div>
-        <span className={demoMode ? "data-badge data-badge-demo" : "data-badge data-badge-muted"}><i /> {demoMode ? "Démonstration" : "API backoffice à connecter"}</span>
+        <span className={demoMode || localStoreDirectory ? "data-badge data-badge-demo" : "data-badge data-badge-muted"}><i /> {localStoreDirectory ? "Répertoire local · indicatif" : demoMode ? "Démonstration" : "API backoffice à connecter"}</span>
       </div>
       <div className="zone-layout">
         <section className="feature-card zone-controls" aria-label="Adresse à vérifier">
@@ -216,7 +217,7 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
           <p>{data?.status === "unavailable" ? data.reason : coordinates ? results.length ? `${results.length} magasin${results.length === 1 ? "" : "s"} ouvert${results.length === 1 ? "" : "s"} dans un rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : `Aucun magasin ouvert dans le rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : "Choisissez un point sur Google Maps, recherchez une adresse ou collez des coordonnées."}</p>
           <div className="zone-result-rule"><span>Règle de calcul</span><strong>Distance directe ≤ {DEFAULT_ZONE_RADIUS_KM} km</strong></div>
           {results.length > 0 && <div className="zone-result-list">{results.map((result) => <article className="zone-store-result" key={result.store.id}><div className={`zone-store-status zone-store-status-${result.store.status}`} /><div className="zone-store-copy"><strong>{result.store.name}</strong><small>{result.store.status === "open" ? result.withinZone ? "Dans le rayon" : "Hors rayon" : result.store.status === "closed" ? "Fermé par le responsable" : `Fermé temporairement${result.store.reason ? ` · ${result.store.reason}` : ""}`}</small></div><span>{result.distanceStraightKm?.toFixed(1)} km direct</span></article>)}</div>}
-          <div className="zone-data-note"><i />{isMutating ? "Calcul des distances en cours" : "Le calcul utilise les points GPS client et magasin."}</div>
+          <div className="zone-data-note"><i />{isMutating ? "Calcul des distances en cours" : localStoreDirectory ? "Résultat indicatif : coordonnées locales; statut réel du magasin à confirmer dans le backoffice." : "Le calcul utilise les points GPS client et magasin."}</div>
         </aside>
       </div>
     </section>

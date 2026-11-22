@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { demoPromotionOrders } from "@/lib/backoffice/mock"
+import { demoPromotionOrders, mockStores } from "@/lib/backoffice/mock"
 import { distanceKm, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
 import { checkStoreCoverage } from "@/lib/zone-engine"
 import type { Store } from "@/lib/types"
@@ -43,6 +43,13 @@ describe("store coverage by direct distance", () => {
     status: "open",
     slots: [],
     ...overrides,
+  })
+
+  it("finds the Casablanca stores near the supplied customer coordinates", () => {
+    const customer = { lat: 33.532231, lng: -7.647037 }
+    const results = checkStoreCoverage(customer, mockStores)
+    expect(results.map((result) => result.store.name)).toEqual(["Sidi Maarouf", "Dar Bouazza"])
+    expect(results[0].distanceStraightKm).toBeLessThan(1)
   })
 
   it("calculates client-to-store distance and ignores stores without GPS coordinates", () => {
