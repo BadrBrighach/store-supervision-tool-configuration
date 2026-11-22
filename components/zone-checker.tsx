@@ -88,7 +88,11 @@ function ZoneMap({
               <span className={`map-store-marker map-store-marker-${tone}`} role="img" aria-label={`${store.name} · magasin Carrefour`}>🏬</span>
             </AdvancedMarker>
           })}
-          {location && <Circle center={location} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: "#5e9d72", fillOpacity: 0.08, strokeColor: "#5e9d72", strokeOpacity: 0.45, strokeWeight: 1 }} />}
+          {stores.filter((store) => store.status === "open" && store.coordinates).map((store) => {
+            const result = results.find((candidate) => candidate.store.id === store.id)
+            const zoneColor = result?.withinZone ? "#5e9d72" : "#8b9a90"
+            return <Circle key={`zone-${store.id}`} center={store.coordinates!} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: zoneColor, fillOpacity: result?.withinZone ? 0.14 : 0.06, strokeColor: zoneColor, strokeOpacity: result?.withinZone ? 0.65 : 0.3, strokeWeight: result?.withinZone ? 2 : 1 }} />
+          })}
         </Map>
       </div>
     </APIProvider>
@@ -190,12 +194,12 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
   return (
     <section className="feature-page" aria-labelledby="zones-title">
       <div className="feature-heading">
-        <div><span className="eyebrow">COUVERTURE DE LIVRAISON</span><h1 id="zones-title">Vérifier une zone client</h1><p>Comparez le point client aux coordonnées Google Maps de chaque magasin.</p></div>
+        <div><span className="eyebrow">COUVERTURE DE LIVRAISON</span><h1 id="zones-title">Vérifier une zone client</h1><p>Chaque magasin possède sa zone de couverture ; vérifiez si le client se trouve à l’intérieur.</p></div>
         <span className={demoMode || localStoreDirectory ? "data-badge data-badge-demo" : "data-badge data-badge-muted"}><i /> {localStoreDirectory ? "Répertoire local · indicatif" : demoMode ? "Démonstration" : "API backoffice à connecter"}</span>
       </div>
       <div className="zone-layout">
         <section className="feature-card zone-controls" aria-label="Adresse à vérifier">
-          <div className="feature-card-heading"><div className="feature-icon feature-icon-green"><MapPin /></div><div><h2>Adresse du client</h2><p>La distance directe est comparée aux points GPS des magasins.</p></div></div>
+          <div className="feature-card-heading"><div className="feature-icon feature-icon-green"><MapPin /></div><div><h2>Adresse du client</h2><p>Le point client est testé dans la zone définie autour de chaque magasin ouvert.</p></div></div>
           {mapsBrowserKey ? <ZoneMap apiKey={mapsBrowserKey} location={coordinates} stores={stores} results={results} onSelect={handleMapSelect} /> : <div className="map-unavailable"><MapPin /><strong>Carte non configurée</strong><span>La clé Google Maps navigateur est nécessaire pour charger la carte.</span></div>}
           <form className="coordinate-form" onSubmit={useCoordinates}>
             <label htmlFor="zone-coordinates">Coordonnées ou lien Google Maps</label>
@@ -215,7 +219,7 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
           <div className="zone-empty-icon"><MapPin /></div>
           <h2>{isMutating ? "Calcul en cours…" : coordinates ? data?.status === "unavailable" ? "Données de couverture manquantes" : results.length ? "Magasins dans la zone" : "Aucun magasin dans la zone" : "Choisissez une adresse"}</h2>
           <p>{data?.status === "unavailable" ? data.reason : coordinates ? results.length ? `${results.length} magasin${results.length === 1 ? "" : "s"} ouvert${results.length === 1 ? "" : "s"} dans un rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : `Aucun magasin ouvert dans le rayon direct de ${DEFAULT_ZONE_RADIUS_KM} km.` : "Choisissez un point sur Google Maps, recherchez une adresse ou collez des coordonnées."}</p>
-          <div className="zone-result-rule"><span>Règle de calcul</span><strong>Distance directe ≤ {DEFAULT_ZONE_RADIUS_KM} km</strong></div>
+          <div className="zone-result-rule"><span>Règle de calcul</span><strong>Client dans un rayon de {DEFAULT_ZONE_RADIUS_KM} km autour du magasin</strong></div>
           {results.length > 0 && <div className="zone-result-list">{results.map((result) => <article className="zone-store-result" key={result.store.id}><div className={`zone-store-status zone-store-status-${result.store.status}`} /><div className="zone-store-copy"><strong>{result.store.name}</strong><small>{result.store.status === "open" ? result.withinZone ? "Dans le rayon" : "Hors rayon" : result.store.status === "closed" ? "Fermé par le responsable" : `Fermé temporairement${result.store.reason ? ` · ${result.store.reason}` : ""}`}</small></div><span>{result.distanceStraightKm?.toFixed(1)} km direct</span></article>)}</div>}
           <div className="zone-data-note"><i />{isMutating ? "Calcul des distances en cours" : localStoreDirectory ? "Résultat indicatif : coordonnées locales; statut réel du magasin à confirmer dans le backoffice." : "Le calcul utilise les points GPS client et magasin."}</div>
         </aside>
