@@ -46,6 +46,9 @@ export type OpsOrder = {
 }
 
 export type RedashOrderDetails = {
+  customerName: string
+  customerPhone: string
+  customerEmail: string
   chargedAt: string
   closedAt: string
   pickerName: string

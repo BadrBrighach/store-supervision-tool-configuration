@@ -66,9 +66,9 @@ export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
       </div>
       <section className="feature-card order-search-card">
         <form className="order-search-form" onSubmit={submit}>
-          <label className="sr-only" htmlFor="order-query">Numéro de commande ou identifiant client</label>
+          <label className="sr-only" htmlFor="order-query">Numéro de commande, identifiant, nom ou téléphone du client</label>
           <Search aria-hidden="true" />
-          <input id="order-query" value={input} onChange={(event) => setInput(event.target.value)} placeholder="N° de commande ou ID client" autoComplete="off" />
+          <input id="order-query" value={input} onChange={(event) => setInput(event.target.value)} placeholder="N° de commande, ID, nom ou téléphone client" autoComplete="off" />
           <button className="feature-primary" type="submit" disabled={input.trim().length < 3 || isLoading}>{isLoading ? "Recherche…" : "Rechercher"}</button>
         </form>
         {isDemo && <div className="search-hints"><span>Exemple de démonstration</span><button type="button" onClick={() => { setInput("DEMO-2026-001"); setSearch("DEMO-2026-001") }}>DEMO-2026-001 <ArrowUpRight /></button></div>}
@@ -80,7 +80,9 @@ export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
         <article className="feature-card order-card" key={order.orderNumber}>
           <div className="order-card-top"><div><span className="eyebrow">COMMANDE</span><h3>{order.orderNumber}</h3></div><span className="order-status"><i />{order.status}</span></div>
           <div className="order-details-grid order-redash-details">
-            <div><small>CLIENT</small><strong>{order.customerId ? `ID ${order.customerId}` : "Identifiant non renseigné"}</strong><span>{order.productCount} article{order.productCount === 1 ? "" : "s"}</span><span>{order.details.finalProductCount} article{order.details.finalProductCount === 1 ? " final" : "s finaux"}</span></div>
+            <div><small>CLIENT</small><strong>{order.details.customerName || (order.customerId ? `Client · ID ${order.customerId}` : "Client non renseigné")}</strong><span>{order.customerId ? `ID ${order.customerId}` : "Identifiant non renseigné"}</span><span>{order.details.customerPhone || "Téléphone non renseigné par Redash"}</span><span>{order.details.customerEmail || "E-mail non renseigné par Redash"}</span></div>
+            <div><small>PRÉPARATEUR</small><strong>{order.details.pickerName || "Non renseigné par Redash"}</strong><span>{order.details.pickerStatus || "État non renseigné"}</span><span>Fin de préparation · {formatDateTime(order.details.preparationEndedAt)}</span></div>
+            <div><small>LIVREUR</small><strong>{order.details.shopperName || "Non renseigné par Redash"}</strong><span>{order.details.shopperStatus || "État non renseigné"}</span><span>Assignation · {formatDateTime(order.details.assignedAt)}</span></div>
             <div><small>MAGASIN & CRÉNEAU</small><strong>{order.store}</strong><span>{order.deliveryDay || "Jour non renseigné"}{order.deliveryStart ? ` · ${order.deliveryStart.slice(0, 5)}${order.deliveryEnd ? `–${order.deliveryEnd.slice(0, 5)}` : ""}` : ""}</span><span>{order.deliveryType || "Type de livraison non renseigné"}</span></div>
             <div><small>DATE & TOTAL</small><strong>{formatMoney(order.totalPaid || order.initialAmount)}</strong><span>{new Intl.DateTimeFormat("fr-MA", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${order.orderDate}T12:00:00Z`))}</span><span>Montant initial : {formatMoney(order.initialAmount)}</span></div>
           </div>
@@ -89,8 +91,6 @@ export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
             <div className="order-extra-grid">
               <div><small>DATE DE CHARGEMENT</small><span>{formatDateTime(order.details.chargedAt)}</span></div>
               <div><small>DATE DE CLÔTURE</small><span>{formatDateTime(order.details.closedAt)}</span></div>
-              <div><small>PRÉPARATEUR · PICKER</small><span>{order.details.pickerName || "Non renseigné par Redash"}</span></div>
-              <div><small>LIVREUR · SHOPPER</small><span>{order.details.shopperName || "Non renseigné par Redash"}</span></div>
               <div><small>ASSIGNATION</small><span>{formatDateTime(order.details.assignedAt)}</span></div>
               <div><small>ACCEPTATION PRÉPARATION</small><span>{formatDateTime(order.details.prepAcceptedAt)}</span></div>
               <div><small>FIN DE PRÉPARATION</small><span>{formatDateTime(order.details.preparationEndedAt)}</span></div>

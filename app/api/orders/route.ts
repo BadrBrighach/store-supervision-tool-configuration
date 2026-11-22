@@ -21,11 +21,20 @@ export async function GET(request: Request) {
   try {
     const { orders: allOrders } = await getRedashOrders()
     const normalized = query.toLocaleLowerCase("fr")
+    const firstValue = (raw: Record<string, string>, keys: string[]) => keys.map((key) => raw[key]?.trim()).find(Boolean) ?? ""
     const orders = allOrders
-      .filter((order) => [order.orderNumber, order.customerId].some((value) => value.toLocaleLowerCase("fr").includes(normalized)))
+      .filter((order) => {
+        const fullName = firstValue(order.raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Customer"])
+          || [firstValue(order.raw, ["Customer First Name", "First Name"]), firstValue(order.raw, ["Customer Last Name", "Last Name"])].filter(Boolean).join(" ")
+        const searchable = [order.orderNumber, order.customerId, fullName, firstValue(order.raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone"]), firstValue(order.raw, ["Customer Email", "Email", "Customer email"])]
+        return searchable.some((value) => value.toLocaleLowerCase("fr").includes(normalized))
+      })
       .map(({ raw, ...order }) => ({
         ...order,
         details: {
+          customerName: firstValue(raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Customer"]) || [firstValue(raw, ["Customer First Name", "First Name"]), firstValue(raw, ["Customer Last Name", "Last Name"])].filter(Boolean).join(" "),
+          customerPhone: firstValue(raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone"]),
+          customerEmail: firstValue(raw, ["Customer Email", "Email", "Customer email"]),
           chargedAt: raw["Chargement date"] ?? "",
           closedAt: raw["Date de cloture"] ?? "",
           pickerName: raw["Picker Name"] ?? "",

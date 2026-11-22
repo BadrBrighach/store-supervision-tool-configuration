@@ -3,6 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { ArrowDownToLine, CalendarDays, Clock3, RotateCw } from "lucide-react"
+import { OverviewPriorityPanels } from "@/components/overview-priority-panels"
 
 type DailyOrder = {
   orderDate: string
@@ -29,9 +30,15 @@ type DailySummary = {
   cancelledOrders: number
   collectedAmount: number
   initialAmount: number
+  metrics: { totalValue: number; averageBasket: number; paidAmount: number; pendingAmount: number; paidOrders: number; pendingOrders: number; activeOrders: number }
+  comparison: { date: string; metrics: { totalValue: number; averageBasket: number; paidAmount: number; pendingAmount: number; paidOrders: number; pendingOrders: number; activeOrders: number } } | null
+  alerts: { kind: "warning" | "danger" | "info"; title: string; description: string; orderNumber?: string }[]
+  funnel: { label: string; count: number }[]
+  timings: { store: string; slot: string; preparationMinutes: number | null; deliveryMinutes: number | null; samples: number }[]
   stores: { name: string; orders: number; cancelled: number; collected: number; initialAmount: number }[]
   orders: DailyOrder[]
 }
+type CapacitySnapshot = { stores: { name: string; slots: { label: string; capacity: number; reservations: number }[] }[] }
 
 const fetcher = async (url: string): Promise<DailySummary> => {
   const response = await fetch(url)
@@ -39,6 +46,12 @@ const fetcher = async (url: string): Promise<DailySummary> => {
     const payload = await response.json().catch(() => null)
     throw new Error(payload?.error ?? "Impossible de charger l’activité.")
   }
+  return response.json()
+}
+
+const capacityFetcher = async (url: string): Promise<CapacitySnapshot> => {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error("Capacités indisponibles")
   return response.json()
 }
 
@@ -63,6 +76,7 @@ export function OrdersOverview() {
   const [selectedDay, setSelectedDay] = useState("")
   const { data, error, isLoading, mutate } = useSWR<DailySummary>(`/api/overview${selectedDay ? `?date=${encodeURIComponent(selectedDay)}` : ""}`, fetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
   const activeDay = selectedDay || data?.selectedDay || ""
+  const { data: capacityData } = useSWR<CapacitySnapshot>(activeDay ? `/api/capacity?date=${encodeURIComponent(activeDay)}` : null, capacityFetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
   const slotStats = data ? [...data.orders.reduce((totals, order) => {
     const start = order.deliveryStart.slice(0, 5)
     const end = order.deliveryEnd.slice(0, 5)
@@ -96,11 +110,7 @@ export function OrdersOverview() {
       {isLoading && !data ? <div className="overview-loading" role="status">Chargement des commandes depuis Redash…</div> : null}
       {data ? <>
         <div className="overview-live-line"><span className="live-dot" /> Source Redash · Actualisé à {new Intl.DateTimeFormat("fr-MA", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(data.generatedAt))}</div>
-        <div className="overview-stats" aria-label="Indicateurs de la journée">
-          <article className="overview-stat overview-stat-blue"><span>Commandes reçues</span><strong>{data.totalOrders.toLocaleString("fr-FR")}</strong><small>{displayDate(data.selectedDay)}</small></article>
-          <article className="overview-stat overview-stat-coral"><span>Commandes annulées</span><strong>{data.cancelledOrders.toLocaleString("fr-FR")}</strong><small>{data.totalOrders ? `${Math.round(data.cancelledOrders / data.totalOrders * 100)} % des commandes` : "Aucune commande"}</small></article>
-          <article className="overview-stat overview-stat-green"><span>Montant payé</span><strong>{money(data.collectedAmount)}</strong><small>Sur les commandes de la journée</small></article>
-        </div>
+        <OverviewPriorityPanels data={data} capacityStores={capacityData?.stores ?? []} />
 
         <div className="overview-insights-grid" aria-label="Indicateurs opérationnels complémentaires">
           <section className="overview-panel insight-panel" aria-labelledby="slot-insights-title">
@@ -108,7 +118,7 @@ export function OrdersOverview() {
             <div className="slot-insights-list">{slotStats.map(([label, count]) => <div className="slot-insight-row" key={label}><span>{label}</span><div className="store-total-track" role="img" aria-label={`${label}: ${count} commandes`}><span style={{ width: `${data.orders.length ? Math.max(3, count / data.orders.length * 100) : 0}%` }} /></div><strong>{count}</strong></div>)}{!slotStats.length && <div className="overview-empty">Aucun créneau renseigné.</div>}</div>
           </section>
           <section className="overview-panel insight-panel" aria-labelledby="watch-title">
-            <div className="overview-panel-heading"><div><h2 id="watch-title">À surveiller</h2><p>Les points d’attention du jour</p></div></div>
+            <div className="overview-panel-heading"><div><h2 id="watch-title">Repères rapides</h2><p>Les points d’attention du jour</p></div></div>
             <div className="watch-insight-list">
               <article><span className="watch-insight-label">Magasin le plus actif</span><strong>{busiestStore?.name ?? "—"}</strong><small>{busiestStore ? `${busiestStore.orders} commandes · ${busiestStore.cancelled} annulées` : "Aucune commande"}</small></article>
               <article><span className="watch-insight-label">Motif d’annulation fréquent</span><strong>{topCancellationReason?.[0] ?? "Aucun motif renseigné"}</strong><small>{topCancellationReason ? `${topCancellationReason[1]} commande${topCancellationReason[1] === 1 ? "" : "s"}` : `${data.cancelledOrders} annulation${data.cancelledOrders === 1 ? "" : "s"} au total`}</small></article>
