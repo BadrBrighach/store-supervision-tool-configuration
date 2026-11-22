@@ -99,6 +99,7 @@ export type PromotionAnalysisResponse = {
   nearbyRadiusMeters: number
   nearbyOrderCount: number
   nearbyClusters: NearbyOrderCluster[]
+  customerActivity?: { customerId: string; customerName: string; customerPhone: string; orderCount: number; promoOrderCount: number; latestOrderDate: string }[]
   fraudTaggedOrders?: FraudTaggedOrder[]
   missingPromoFields?: string[]
 }

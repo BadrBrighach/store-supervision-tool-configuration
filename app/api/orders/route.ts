@@ -5,8 +5,16 @@ import { getRedashOrders } from "@/lib/backoffice/redash"
 import { mockOrders } from "@/lib/backoffice/mock"
 import { parseCoordinates } from "@/lib/ops-domain"
 
+function todayInMorocco(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date())
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`
+}
+
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams.get("q")?.trim()
+  const searchParams = new URL(request.url).searchParams
+  const query = searchParams.get("q")?.trim()
+  const period = searchParams.get("period") === "history" ? "history" : "recent"
+  const today = todayInMorocco()
   if (!query || query.length < 3 || query.length > 160) {
     return NextResponse.json({ error: "Saisissez au moins 3 caractères." }, { status: 400 })
   }
@@ -14,27 +22,44 @@ export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) {
     const normalized = query.toLocaleLowerCase("fr")
-    const orders = mockOrders.filter((order) => [order.orderNumber, order.email, order.phone].some((value) => value.toLocaleLowerCase("fr").includes(normalized)))
+    const orders = mockOrders.filter((order) => {
+      const orderDay = order.createdAt.slice(0, 10)
+      return (period === "history" ? orderDay < today : orderDay === today)
+        && [order.orderNumber, order.customerId, order.customerName, order.email, order.phone].some((value) => value.toLocaleLowerCase("fr").includes(normalized))
+    })
     return NextResponse.json({ mode: "demo", orders })
   }
 
   try {
     const { orders: allOrders } = await getRedashOrders()
     const normalized = query.toLocaleLowerCase("fr")
-    const firstValue = (raw: Record<string, string>, keys: string[]) => keys.map((key) => raw[key]?.trim()).find(Boolean) ?? ""
+    const firstValue = (raw: Record<string, string>, keys: string[]) => {
+      const direct = keys.map((key) => raw[key]?.trim()).find(Boolean)
+      if (direct) return direct
+      const normalizedKeys = keys.map((key) => key.toLocaleLowerCase("fr").replace(/[^a-z0-9]/g, ""))
+      return Object.entries(raw).find(([key, value]) => value?.trim() && normalizedKeys.includes(key.toLocaleLowerCase("fr").replace(/[^a-z0-9]/g, "")))?.[1]?.trim() ?? ""
+    }
+    const customerFields = (raw: Record<string, string>) => {
+      const customerName = firstValue(raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Nom Client", "Nom du client", "Nom", "Customer"])
+        || [firstValue(raw, ["Customer First Name", "First Name", "Prénom", "Prenom"]), firstValue(raw, ["Customer Last Name", "Last Name", "Nom de famille"])].filter(Boolean).join(" ")
+      const customerPhone = firstValue(raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone", "Téléphone", "Telephone", "Numéro de téléphone", "Mobile"])
+      const customerEmail = firstValue(raw, ["Customer Email", "Email", "Customer email", "E-mail"])
+      return { customerName, customerPhone, customerEmail }
+    }
     const orders = allOrders
       .filter((order) => {
-        const fullName = firstValue(order.raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Customer"])
-          || [firstValue(order.raw, ["Customer First Name", "First Name"]), firstValue(order.raw, ["Customer Last Name", "Last Name"])].filter(Boolean).join(" ")
-        const searchable = [order.orderNumber, order.customerId, fullName, firstValue(order.raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone"]), firstValue(order.raw, ["Customer Email", "Email", "Customer email"])]
+        const inPeriod = period === "history" ? order.orderDate < today : order.orderDate === today
+        if (!inPeriod) return false
+        const customer = customerFields(order.raw)
+        const searchable = [order.orderNumber, order.customerId, customer.customerName, customer.customerPhone, customer.customerEmail]
         return searchable.some((value) => value.toLocaleLowerCase("fr").includes(normalized))
       })
+      .sort((first, second) => second.orderTimestamp - first.orderTimestamp)
+      .slice(0, 100)
       .map(({ raw, ...order }) => ({
         ...order,
         details: {
-          customerName: firstValue(raw, ["Customer Name", "Customer name", "Customer Full Name", "Client Name", "Customer"]) || [firstValue(raw, ["Customer First Name", "First Name"]), firstValue(raw, ["Customer Last Name", "Last Name"])].filter(Boolean).join(" "),
-          customerPhone: firstValue(raw, ["Customer Phone", "Customer Phone Number", "Phone Number", "Phone", "Customer phone"]),
-          customerEmail: firstValue(raw, ["Customer Email", "Email", "Customer email"]),
+          ...customerFields(raw),
           chargedAt: raw["Chargement date"] ?? "",
           closedAt: raw["Date de cloture"] ?? "",
           pickerName: raw["Picker Name"] ?? "",

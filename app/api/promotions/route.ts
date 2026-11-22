@@ -28,6 +28,7 @@ export async function GET() {
       nearbyRadiusMeters: 500,
       nearbyOrderCount: 0,
       nearbyClusters: [],
+      customerActivity: [],
       fraudTaggedOrders: [],
       missingPromoFields: ["Code promo de première commande", "coordonnées GPS des commandes"],
     })
@@ -66,6 +67,25 @@ export async function GET() {
         }]
       })
     const nearbyClusters = findNearbyOrderClusters(nearbyOrders)
+    const promoFieldValues = promoFields.map((field) => field)
+    const customerActivityMap = new Map<string, { customerId: string; customerName: string; customerPhone: string; orderCount: number; promoOrderCount: number; latestOrderDate: string }>()
+    for (const order of orders.filter((candidate) => !isCancelledStatus(candidate.status) && candidate.customerId)) {
+      const customerId = order.customerId.trim()
+      const customerName = order.raw["Customer Name"]?.trim() || order.raw["Customer Full Name"]?.trim() || order.raw["Client Name"]?.trim() || ""
+      const customerPhone = order.raw["Customer Phone"]?.trim() || order.raw["Phone Number"]?.trim() || order.raw["Phone"]?.trim() || ""
+      const promoUsed = promoFieldValues.some((field) => order.raw[field]?.trim().toLocaleLowerCase("fr") === promoCode.trim().toLocaleLowerCase("fr"))
+      const activity = customerActivityMap.get(customerId) ?? { customerId, customerName, customerPhone, orderCount: 0, promoOrderCount: 0, latestOrderDate: order.orderDate }
+      activity.customerName ||= customerName
+      activity.customerPhone ||= customerPhone
+      activity.orderCount += 1
+      activity.promoOrderCount += Number(promoUsed)
+      if (order.orderDate > activity.latestOrderDate) activity.latestOrderDate = order.orderDate
+      customerActivityMap.set(customerId, activity)
+    }
+    const customerActivity = [...customerActivityMap.values()]
+      .filter((activity) => activity.orderCount > 1)
+      .sort((first, second) => second.promoOrderCount - first.promoOrderCount || second.orderCount - first.orderCount)
+      .slice(0, 20)
 
     return NextResponse.json({
       mode: "live",
@@ -78,6 +98,7 @@ export async function GET() {
       nearbyRadiusMeters: 500,
       nearbyOrderCount: nearbyOrders.length,
       nearbyClusters,
+      customerActivity,
       fraudTaggedOrders,
       missingPromoFields,
     }, { headers: { "Cache-Control": "private, no-store" } })

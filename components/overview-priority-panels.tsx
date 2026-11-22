@@ -49,7 +49,7 @@ export function OverviewPriorityPanels({ data, capacityStores }: { data: Overvie
     { label: "Valeur totale des commandes", value: money(data.metrics.totalValue), current: data.metrics.totalValue, past: previous?.totalValue, note: `${data.metrics.activeOrders} commande${data.metrics.activeOrders === 1 ? "" : "s"} active${data.metrics.activeOrders === 1 ? "" : "s"}`, tone: "blue" },
     { label: "Panier moyen", value: money(data.metrics.averageBasket), current: data.metrics.averageBasket, past: previous?.averageBasket, note: "Valeur moyenne par commande active", tone: "coral" },
     { label: "Montant payé", value: money(data.metrics.paidAmount), current: data.metrics.paidAmount, past: previous?.paidAmount, note: `${data.metrics.paidOrders} commande${data.metrics.paidOrders === 1 ? "" : "s"} réglée${data.metrics.paidOrders === 1 ? "" : "s"}`, tone: "green" },
-    { label: "Montant en attente", value: money(data.metrics.pendingAmount), current: data.metrics.pendingAmount, past: previous?.pendingAmount, note: `${data.metrics.pendingOrders} commande${data.metrics.pendingOrders === 1 ? "" : "s"} avec un solde`, tone: "sand" },
+    { label: "Commandes actives", value: data.metrics.activeOrders.toLocaleString("fr-FR"), current: data.metrics.activeOrders, past: previous?.activeOrders, note: `${data.totalOrders} commande${data.totalOrders === 1 ? "" : "s"} enregistrée${data.totalOrders === 1 ? "" : "s"} sur la journée`, tone: "sand" },
   ] as const
 
   const capacityAlerts: OverviewData["alerts"] = capacityStores.flatMap((store) => store.slots

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps"
-import { ArrowUpRight, MapPin, PackageSearch, Search } from "lucide-react"
+import { ArrowUpRight, Archive, MapPin, PackageSearch, Search } from "lucide-react"
 import type { OpsOrder, OrderSearchResponse, RedashSearchOrder } from "@/lib/types"
 
 const fetcher = async (url: string) => {
@@ -47,7 +47,8 @@ function OrderLocationMap({ apiKey, coordinates, storeCoordinates }: {
 export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
   const [input, setInput] = useState("")
   const [search, setSearch] = useState("")
-  const { data, error, isLoading, mutate } = useSWR(search ? `/api/orders?q=${encodeURIComponent(search)}` : null, fetcher)
+  const [period, setPeriod] = useState<"recent" | "history">("recent")
+  const { data, error, isLoading, mutate } = useSWR(search ? `/api/orders?q=${encodeURIComponent(search)}&period=${period}` : null, fetcher)
   const isDemo = data?.mode === "demo"
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -71,6 +72,10 @@ export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
           <input id="order-query" value={input} onChange={(event) => setInput(event.target.value)} placeholder="N° de commande, ID, nom ou téléphone client" autoComplete="off" />
           <button className="feature-primary" type="submit" disabled={input.trim().length < 3 || isLoading}>{isLoading ? "Recherche…" : "Rechercher"}</button>
         </form>
+        <div className="order-period-tabs" role="group" aria-label="Période des commandes à rechercher">
+          <button type="button" className={period === "recent" ? "order-period-tab order-period-tab-active" : "order-period-tab"} aria-pressed={period === "recent"} onClick={() => setPeriod("recent")}>Commandes du jour</button>
+          <button type="button" className={period === "history" ? "order-period-tab order-period-tab-active" : "order-period-tab"} aria-pressed={period === "history"} onClick={() => setPeriod("history")}><Archive aria-hidden="true" /> Anciennes commandes</button>
+        </div>
         {isDemo && <div className="search-hints"><span>Exemple de démonstration</span><button type="button" onClick={() => { setInput("DEMO-2026-001"); setSearch("DEMO-2026-001") }}>DEMO-2026-001 <ArrowUpRight /></button></div>}
       </section>
       <div className="feature-result-header"><div><span className="eyebrow">RÉSULTATS</span><h2>{search ? `${data?.orders?.length ?? 0} commande${data?.orders?.length === 1 ? "" : "s"}` : "Saisissez un numéro de commande"}</h2></div>{isDemo && <span className="data-badge data-badge-demo"><i /> Données fictives</span>}</div>
