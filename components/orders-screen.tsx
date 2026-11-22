@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import useSWR from "swr"
-import { ArrowUpRight, PackageSearch, Search } from "lucide-react"
+import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps"
+import { ArrowUpRight, MapPin, PackageSearch, Search } from "lucide-react"
 import type { OpsOrder, OrderSearchResponse, RedashSearchOrder } from "@/lib/types"
 
 const fetcher = async (url: string) => {
@@ -20,7 +21,30 @@ function formatMoney(amount: number) {
   return amount.toLocaleString("fr-MA", { style: "currency", currency: "MAD" })
 }
 
-export function OrdersScreen() {
+function formatDateTime(value: string) {
+  if (!value) return "Non renseigné par Redash"
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("fr-MA", { dateStyle: "medium", timeStyle: "short" })
+}
+
+function OrderLocationMap({ apiKey, coordinates, storeCoordinates }: {
+  apiKey: string
+  coordinates: { lat: number; lng: number }
+  storeCoordinates: { lat: number; lng: number } | null
+}) {
+  return (
+    <div className="order-location-map" aria-label="Carte des coordonnées Redash de la commande">
+      <APIProvider apiKey={apiKey}>
+        <Map center={coordinates} defaultZoom={13} mapId="DEMO_MAP_ID" gestureHandling="cooperative" clickableIcons={false}>
+          <AdvancedMarker position={coordinates} title="Coordonnées de livraison Redash"><span className="map-client-marker" role="img" aria-label="Position de la commande"><MapPin aria-hidden="true" /></span></AdvancedMarker>
+          {storeCoordinates && <AdvancedMarker position={storeCoordinates} title="Coordonnées du magasin Redash"><span className="map-store-marker" role="img" aria-label="Magasin"><MapPin aria-hidden="true" /></span></AdvancedMarker>}
+        </Map>
+      </APIProvider>
+    </div>
+  )
+}
+
+export function OrdersScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
   const [input, setInput] = useState("")
   const [search, setSearch] = useState("")
   const { data, error, isLoading, mutate } = useSWR(search ? `/api/orders?q=${encodeURIComponent(search)}` : null, fetcher)
@@ -56,19 +80,44 @@ export function OrdersScreen() {
         <article className="feature-card order-card" key={order.orderNumber}>
           <div className="order-card-top"><div><span className="eyebrow">COMMANDE</span><h3>{order.orderNumber}</h3></div><span className="order-status"><i />{order.status}</span></div>
           <div className="order-details-grid order-redash-details">
-            <div><small>CLIENT</small><strong>{order.customerId ? `ID ${order.customerId}` : "Identifiant non renseigné"}</strong><span>{order.productCount} article{order.productCount === 1 ? "" : "s"}</span></div>
+            <div><small>CLIENT</small><strong>{order.customerId ? `ID ${order.customerId}` : "Identifiant non renseigné"}</strong><span>{order.productCount} article{order.productCount === 1 ? "" : "s"}</span><span>{order.details.finalProductCount} article{order.details.finalProductCount === 1 ? " final" : "s finaux"}</span></div>
             <div><small>MAGASIN & CRÉNEAU</small><strong>{order.store}</strong><span>{order.deliveryDay || "Jour non renseigné"}{order.deliveryStart ? ` · ${order.deliveryStart.slice(0, 5)}${order.deliveryEnd ? `–${order.deliveryEnd.slice(0, 5)}` : ""}` : ""}</span><span>{order.deliveryType || "Type de livraison non renseigné"}</span></div>
-            <div><small>DATE & TOTAL</small><strong>{formatMoney(order.totalPaid || order.initialAmount)}</strong><span>{new Intl.DateTimeFormat("fr-MA", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${order.orderDate}T12:00:00Z`))}</span></div>
+            <div><small>DATE & TOTAL</small><strong>{formatMoney(order.totalPaid || order.initialAmount)}</strong><span>{new Intl.DateTimeFormat("fr-MA", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${order.orderDate}T12:00:00Z`))}</span><span>Montant initial : {formatMoney(order.initialAmount)}</span></div>
           </div>
+          <details className="order-extra-details">
+            <summary>Afficher tous les champs disponibles dans Redash</summary>
+            <div className="order-extra-grid">
+              <div><small>DATE DE CHARGEMENT</small><span>{formatDateTime(order.details.chargedAt)}</span></div>
+              <div><small>DATE DE CLÔTURE</small><span>{formatDateTime(order.details.closedAt)}</span></div>
+              <div><small>PRÉPARATEUR · PICKER</small><span>{order.details.pickerName || "Non renseigné par Redash"}</span></div>
+              <div><small>LIVREUR · SHOPPER</small><span>{order.details.shopperName || "Non renseigné par Redash"}</span></div>
+              <div><small>ASSIGNATION</small><span>{formatDateTime(order.details.assignedAt)}</span></div>
+              <div><small>ACCEPTATION PRÉPARATION</small><span>{formatDateTime(order.details.prepAcceptedAt)}</span></div>
+              <div><small>FIN DE PRÉPARATION</small><span>{formatDateTime(order.details.preparationEndedAt)}</span></div>
+              <div><small>CHECKOUT TERMINÉ</small><span>{formatDateTime(order.details.checkoutCompletedAt)}</span></div>
+              <div><small>ÉTAT DU PRÉPARATEUR</small><span>{order.details.pickerStatus || "Non renseigné par Redash"}</span></div>
+              <div><small>ÉTAT DU LIVREUR</small><span>{order.details.shopperStatus || "Non renseigné par Redash"}</span></div>
+              <div><small>ORGANISATION</small><span>{order.details.organization || "Non renseignée par Redash"}</span></div>
+              <div><small>MARQUEUR FRAUDEUR</small><span>{order.details.fraudMarked || "Aucun marqueur fourni"}</span></div>
+              <div className="order-extra-wide"><small>INSTRUCTIONS DE LIVRAISON</small><span>{order.details.deliveryInstructions || "Non renseignées par Redash"}</span></div>
+              <div className="order-extra-wide"><small>MOTIF D’ANNULATION</small><span>{order.details.cancelReason || "Aucun motif fourni"}</span></div>
+              <div className="order-extra-wide"><small>OFFRE 1ÈRE COMMANDE</small><span>Code promo absent de la source Redash</span></div>
+            </div>
+            {order.details.coordinates ? <>
+              <div className="order-coordinate-row"><span><MapPin aria-hidden="true" /> Commande : {order.details.coordinates.lat.toFixed(6)}, {order.details.coordinates.lng.toFixed(6)}</span><a href={`https://www.google.com/maps/search/?api=1&query=${order.details.coordinates.lat},${order.details.coordinates.lng}`} target="_blank" rel="noreferrer">Ouvrir dans Maps <ArrowUpRight aria-hidden="true" /></a></div>
+              {mapsBrowserKey && <OrderLocationMap apiKey={mapsBrowserKey} coordinates={order.details.coordinates} storeCoordinates={order.details.storeCoordinates} />}
+            </> : <p className="order-location-missing">Aucune coordonnée client n’est fournie pour cette commande.</p>}
+          </details>
         </article>
       ) : (
         <article className="feature-card order-card" key={order.orderNumber}>
           <div className="order-card-top"><div><span className="eyebrow">COMMANDE DE DÉMONSTRATION</span><h3>{order.orderNumber}</h3></div><span className="order-status"><i />{order.status}</span></div>
-          <div className="order-details-grid"><div><small>CLIENT</small><strong>{order.customerName}</strong><span>ID {order.customerId}</span></div><div><small>MAGASIN & CRÉNEAU</small><strong>{order.storeName}</strong><span>{order.storeCity} · {order.slot}</span><span>{order.deliveryAddress}</span></div><div><small>DATE & TOTAL</small><strong>{order.total.toLocaleString("fr-MA", { style: "currency", currency: order.currency })}</strong><span>{new Date(order.createdAt).toLocaleString("fr-MA", { dateStyle: "medium", timeStyle: "short" })}</span></div></div>
+          <div className="order-details-grid"><div><small>CLIENT</small><strong>{order.customerName}</strong><span>ID {order.customerId}</span><span>{order.phone} · {order.email}</span></div><div><small>MAGASIN & CRÉNEAU</small><strong>{order.storeName}</strong><span>{order.storeCity} · {order.slot}</span><span>{order.deliveryAddress}</span></div><div><small>DATE & TOTAL</small><strong>{order.total.toLocaleString("fr-MA", { style: "currency", currency: order.currency })}</strong><span>{new Date(order.createdAt).toLocaleString("fr-MA", { dateStyle: "medium", timeStyle: "short" })}</span><span>Code promo : {order.promoCode ?? "Aucun"}</span></div></div>
+          <div className="order-items-list"><strong>Articles de démonstration</strong>{order.items.map((item) => <span key={item.name}>{item.name} · {item.quantity} × {formatMoney(item.unitPrice)}</span>)}</div>
         </article>
       ))}
       {!search && <div className="feature-card empty-state"><PackageSearch /><strong>Recherche reliée aux commandes Redash</strong><p>Collez le numéro de commande ou l’identifiant client pour afficher les informations disponibles.</p></div>}
-      <p className="feature-footnote">Les résultats live affichent uniquement les champs présents dans la source Redash ; les coordonnées client ne sont pas exposées ici.</p>
+      <p className="feature-footnote">Les détails live affichent uniquement les champs présents dans Redash. Les coordonnées GPS sont disponibles, mais l’adresse complète, les coordonnées client, les articles et le code promo ne figurent pas dans cette source.</p>
     </section>
   )
 }

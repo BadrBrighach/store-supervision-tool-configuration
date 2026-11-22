@@ -4,9 +4,9 @@ import { eq } from "drizzle-orm"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { opsPreferences } from "@/lib/db/schema"
-import { getRedashOrders } from "@/lib/backoffice/redash"
+import { getRedashOrders, isCancelledStatus } from "@/lib/backoffice/redash"
 import { demoPromotionOrders } from "@/lib/backoffice/mock"
-import { findPossiblePromoAbuse } from "@/lib/ops-domain"
+import { findNearbyOrderClusters, findPossiblePromoAbuse, parseCoordinates } from "@/lib/ops-domain"
 import { DEFAULT_PROMO_CODE } from "@/lib/constants"
 
 function isFraudMarked(value: string | undefined): boolean {
@@ -24,8 +24,12 @@ export async function GET() {
       implicatedAccounts: new Set(promotions.flatMap((group) => group.orders.map((order) => order.customerId))).size,
       promotions,
       promoDataAvailable: false,
+      firstOrderPromoAvailable: false,
+      nearbyRadiusMeters: 500,
+      nearbyOrderCount: 0,
+      nearbyClusters: [],
       fraudTaggedOrders: [],
-      missingPromoFields: ["Code promo", "Adresse de livraison"],
+      missingPromoFields: ["Code promo de première commande", "coordonnées GPS des commandes"],
     })
   }
 
@@ -41,7 +45,27 @@ export async function GET() {
       status: order.status,
       orderDate: order.orderDate,
     }))
-    const missingPromoFields = ["Promo Code", "Delivery Address"].filter((field) => !sourceHeaders.includes(field))
+    const promoFields = sourceHeaders.filter((field) => /promo|coupon|voucher/i.test(field))
+    const missingPromoFields = [
+      ...(promoFields.length ? [] : ["Code promo de première commande"]),
+      ...(!sourceHeaders.some((field) => /latlong|latitude|longitude/i.test(field)) ? ["Coordonnées GPS"] : []),
+    ]
+    const nearbyOrders = orders
+      .filter((order) => !isCancelledStatus(order.status))
+      .flatMap((order) => {
+        const coordinates = parseCoordinates(order.raw.LatLong ?? "")
+          ?? parseCoordinates(`${order.raw.Latitude ?? ""}, ${order.raw.Longitude ?? ""}`)
+        if (!coordinates) return []
+        return [{
+          orderNumber: order.orderNumber,
+          orderDate: order.orderDate,
+          customerId: order.customerId,
+          store: order.store,
+          status: order.status,
+          coordinates,
+        }]
+      })
+    const nearbyClusters = findNearbyOrderClusters(nearbyOrders)
 
     return NextResponse.json({
       mode: "live",
@@ -49,7 +73,11 @@ export async function GET() {
       promoOrderCount: 0,
       implicatedAccounts: new Set(fraudTaggedOrders.map((order) => order.customerId).filter(Boolean)).size,
       promotions: [],
-      promoDataAvailable: missingPromoFields.length === 0,
+      promoDataAvailable: promoFields.length > 0,
+      firstOrderPromoAvailable: promoFields.length > 0,
+      nearbyRadiusMeters: 500,
+      nearbyOrderCount: nearbyOrders.length,
+      nearbyClusters,
       fraudTaggedOrders,
       missingPromoFields,
     }, { headers: { "Cache-Control": "private, no-store" } })

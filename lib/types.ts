@@ -45,6 +45,26 @@ export type OpsOrder = {
   createdAt: string
 }
 
+export type RedashOrderDetails = {
+  chargedAt: string
+  closedAt: string
+  pickerName: string
+  shopperName: string
+  deliveryInstructions: string
+  checkoutCompletedAt: string
+  prepAcceptedAt: string
+  preparationEndedAt: string
+  organization: string
+  fraudMarked: string
+  coordinates: Coordinates | null
+  storeCoordinates: Coordinates | null
+  finalProductCount: number
+  shopperStatus: string
+  pickerStatus: string
+  assignedAt: string
+  cancelReason: string
+}
+
 export type RedashSearchOrder = {
   orderDate: string
   orderNumber: string
@@ -58,8 +78,11 @@ export type RedashSearchOrder = {
   deliveryEnd: string
   productCount: number
   deliveryType: string
+  details: RedashOrderDetails
 }
 export type OrderSearchResponse = { mode: "demo" | "live"; orders: Array<OpsOrder | RedashSearchOrder> }
+export type NearbyOrder = { orderNumber: string; orderDate: string; customerId: string; store: string; status: string; coordinates: Coordinates }
+export type NearbyOrderCluster = { center: Coordinates; radiusMeters: number; customerCount: number; orders: NearbyOrder[] }
 export type PromotionOrder = Omit<Pick<OpsOrder, "orderNumber" | "customerId" | "customerName" | "phone" | "status" | "promoCode" | "deliveryAddress" | "createdAt">, "promoCode"> & { promoCode: string }
 export type FraudTaggedOrder = { orderNumber: string; customerId: string; store: string; status: string; orderDate: string }
 export type PromotionAnalysisResponse = {
@@ -69,6 +92,10 @@ export type PromotionAnalysisResponse = {
   implicatedAccounts: number
   promotions: PromotionCluster[]
   promoDataAvailable?: boolean
+  firstOrderPromoAvailable: boolean
+  nearbyRadiusMeters: number
+  nearbyOrderCount: number
+  nearbyClusters: NearbyOrderCluster[]
   fraudTaggedOrders?: FraudTaggedOrder[]
   missingPromoFields?: string[]
 }

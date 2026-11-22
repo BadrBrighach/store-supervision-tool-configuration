@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { getRedashOrders } from "@/lib/backoffice/redash"
 import { mockOrders } from "@/lib/backoffice/mock"
+import { parseCoordinates } from "@/lib/ops-domain"
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get("q")?.trim()
@@ -22,7 +23,28 @@ export async function GET(request: Request) {
     const normalized = query.toLocaleLowerCase("fr")
     const orders = allOrders
       .filter((order) => [order.orderNumber, order.customerId].some((value) => value.toLocaleLowerCase("fr").includes(normalized)))
-      .map(({ raw: _raw, ...order }) => order)
+      .map(({ raw, ...order }) => ({
+        ...order,
+        details: {
+          chargedAt: raw["Chargement date"] ?? "",
+          closedAt: raw["Date de cloture"] ?? "",
+          pickerName: raw["Picker Name"] ?? "",
+          shopperName: raw["Shopper Name"] ?? "",
+          deliveryInstructions: raw["Instructions Au Livreur"] ?? "",
+          checkoutCompletedAt: raw.checkout_completed_at ?? "",
+          prepAcceptedAt: raw["Date d'acceptation prep"] ?? "",
+          preparationEndedAt: raw["Order Preparation End"] ?? "",
+          organization: raw.Organization ?? "",
+          fraudMarked: raw.Fraudeur ?? "",
+          coordinates: parseCoordinates(raw.LatLong ?? "") ?? parseCoordinates(`${raw.Latitude ?? ""}, ${raw.Longitude ?? ""}`),
+          storeCoordinates: parseCoordinates(`${raw.Latitude_store ?? ""}, ${raw.Longitude_store ?? ""}`),
+          finalProductCount: Number(raw["Number Of Final Products"] ?? 0) || 0,
+          shopperStatus: raw["Etat Shopper"] ?? "",
+          pickerStatus: raw["Etat Picker"] ?? "",
+          assignedAt: raw["Date d'assignation"] ?? "",
+          cancelReason: raw.Cancel_reason ?? "",
+        },
+      }))
     return NextResponse.json({ mode: "live", orders }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
     console.error("[v0] Redash order search failed:", error instanceof Error ? error.message : "Unknown error")

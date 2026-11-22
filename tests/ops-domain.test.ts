@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { demoPromotionOrders, mockStores } from "@/lib/backoffice/mock"
-import { distanceKm, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
+import { distanceKm, findNearbyOrderClusters, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
 import { checkStoreCoverage } from "@/lib/zone-engine"
 import type { Store } from "@/lib/types"
 
@@ -33,6 +33,29 @@ describe("zone distance rules", () => {
     const outside = { lat: boundary.lat + 0.00001, lng: origin.lng }
     expect(isWithinCircle(origin, boundary)).toBe(true)
     expect(isWithinCircle(origin, outside)).toBe(false)
+  })
+})
+
+describe("nearby orders", () => {
+  it("groups separate customer accounts within 500 metres and leaves distant orders out", () => {
+    const orders = [
+      { orderNumber: "A", orderDate: "2026-11-20", customerId: "client-1", store: "Fès", status: "Livrée", coordinates: { lat: 34.0321, lng: -5.0414 } },
+      { orderNumber: "B", orderDate: "2026-11-21", customerId: "client-2", store: "Fès", status: "Livrée", coordinates: { lat: 34.0325, lng: -5.0414 } },
+      { orderNumber: "C", orderDate: "2026-11-22", customerId: "client-3", store: "Agadir", status: "Livrée", coordinates: { lat: 30.3895, lng: -9.5098 } },
+    ]
+
+    const clusters = findNearbyOrderClusters(orders)
+    expect(clusters).toHaveLength(1)
+    expect(clusters[0].customerCount).toBe(2)
+    expect(clusters[0].orders.map((order) => order.orderNumber)).toEqual(["A", "B"])
+  })
+
+  it("does not treat repeated orders from one account as a multi-account cluster", () => {
+    const orders = ["A", "B"].map((orderNumber) => ({
+      orderNumber, orderDate: "2026-11-20", customerId: "same-client", store: "Fès", status: "Livrée",
+      coordinates: { lat: 34.0321, lng: -5.0414 },
+    }))
+    expect(findNearbyOrderClusters(orders)).toHaveLength(0)
   })
 })
 
