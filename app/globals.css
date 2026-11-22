@@ -759,19 +759,23 @@ button { color: inherit; }
 .capacity-store-select svg { width: 15px; height: 15px; flex: 0 0 auto; }
 .capacity-store-select select { width: 100%; height: 38px; border: 0; outline: 0; color: #434b45; background: transparent; font: inherit; font-size: 10px; }
 .capacity-slot-list { display: flex; flex-direction: column; }
-.capacity-slot-row { display: grid; grid-template-columns: minmax(150px, .9fr) minmax(80px, 1.5fr) minmax(120px, .8fr) minmax(80px, .5fr); align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px solid #f0f2f0; }
+.capacity-slot-row { display: grid; grid-template-columns: minmax(150px, .9fr) minmax(80px, 1.5fr) minmax(120px, .8fr) minmax(70px, .45fr); align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px solid #f0f2f0; }
 .capacity-slot-name { display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 4px 8px; }
 .capacity-slot-name svg { width: 15px; height: 15px; grid-row: span 2; color: #78917c; }
 .capacity-slot-name strong { color: #414a43; font-size: 11px; }
 .capacity-slot-name small { color: #959c96; font-size: 9px; }
 .capacity-meter { height: 7px; overflow: hidden; border-radius: 8px; background: #edf1ed; }
 .capacity-meter span { display: block; height: 100%; border-radius: inherit; background: #8ab097; transition: width .2s ease; }
-.capacity-slot-input { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.capacity-slot-input label { color: #88918a; font-size: 9px; white-space: nowrap; }
-.capacity-slot-input input { width: 72px; height: 34px; padding: 0 8px; border: 1px solid #e3e8e3; border-radius: 8px; color: #3f4942; background: white; font: inherit; font-size: 11px; }
-.capacity-slot-input input:focus { outline: 2px solid #8eb59a; outline-offset: 1px; }
-.capacity-percent { color: #939b94; font-size: 9px; text-align: right; white-space: nowrap; }
-.capacity-percent-high { color: #a76452; font-weight: 650; }
+.capacity-meter.capacity-status-near span { background: #d99a48; }
+.capacity-meter.capacity-status-full span { background: #c96b5c; }
+.capacity-percent { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 9px; font-weight: 650; text-align: right; white-space: nowrap; }
+.capacity-percent svg { width: 13px; height: 13px; }
+.capacity-status-open { color: #568365; }
+.capacity-status-near { color: #a46c22; }
+.capacity-status-full { color: #ad5147; }
+.capacity-status-unknown { color: #858d87; }
+.capacity-slot-count { color: #414a43; font-size: 12px; text-align: right; white-space: nowrap; }
+.capacity-slot-count small { color: #959c96; font-size: 10px; font-weight: 500; }
 .capacity-panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 15px; color: #8f9790; font-size: 9px; }
 .fraud-order-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 13px 15px; }
 .fraud-order-icon { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #a86657; background: #fbefec; }
@@ -783,9 +787,9 @@ button { color: inherit; }
 
 @media (max-width: 820px) {
   .capacity-overview-grid { grid-template-columns: 1fr 1fr; }
-  .capacity-slot-row { grid-template-columns: minmax(130px, 1fr) minmax(70px, 1fr) auto; gap: 11px; }
+  .capacity-slot-row { grid-template-columns: minmax(130px, 1fr) minmax(70px, 1fr) auto auto; gap: 11px; }
   .capacity-percent { grid-column: 3; grid-row: 1; }
-  .capacity-slot-input { grid-column: 1 / -1; justify-content: flex-end; }
+  .capacity-slot-count { grid-column: 4; grid-row: 1; }
 }
 @media (max-width: 640px) {
   .overview-insights-grid, .capacity-overview-grid { grid-template-columns: 1fr; }
@@ -794,9 +798,8 @@ button { color: inherit; }
   .capacity-panel-heading { align-items: flex-start; flex-direction: column; }
   .capacity-store-select { width: 100%; }
   .capacity-slot-row { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
-  .capacity-meter { grid-column: 1; grid-row: 2; }
+  .capacity-meter { grid-column: 1 / -1; grid-row: 2; }
   .capacity-percent { grid-column: 2; grid-row: 1; }
-  .capacity-slot-input { grid-column: 1 / -1; }
+  .capacity-slot-count { grid-column: 2; grid-row: 2; }
   .capacity-panel-footer { align-items: flex-start; flex-direction: column; }
-  .capacity-panel-footer .feature-primary { width: 100%; }
 }
