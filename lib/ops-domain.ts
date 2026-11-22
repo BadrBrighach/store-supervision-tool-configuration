@@ -1,4 +1,4 @@
-import { DEFAULT_ZONE_RADIUS_KM } from "@/lib/constants"
+import { DEFAULT_ZONE_RADIUS_KM, SLOTS } from "@/lib/constants"
 import type { Coordinates, NearbyOrder, NearbyOrderCluster, PromotionCluster, PromotionOrder } from "@/lib/types"
 
 export type { Coordinates } from "@/lib/types"
@@ -24,6 +24,34 @@ export function normalizeAddress(value: string): string {
     .replace(/\b(?:rue|r|bd|boulevard|avenue|av|numero|no|n)\b/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
+}
+
+export function normalizeStoreName(value: string): string {
+  return normalizeAddress(value)
+    .replace(/^(?:carrefour\s+)?(?:hyper\s+)?/u, "")
+    .replace(/^(?:al|el)\s+/u, "")
+    .trim()
+}
+
+export function parseDeliveryDate(value: string): string | null {
+  const text = value.trim()
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
+  const dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})/)
+  const year = iso ? Number(iso[1]) : dmy ? (dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3])) : NaN
+  const month = iso ? Number(iso[2]) : Number(dmy?.[2])
+  const day = iso ? Number(iso[3]) : Number(dmy?.[1])
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  return `${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`
+}
+
+export function slotLabelFromTimes(start: string, end: string): string | null {
+  const startHour = start.trim().match(/^(\d{1,2})(?::\d{2})?(?::\d{2})?$/)?.[1]
+  const endHour = end.trim().match(/^(\d{1,2})(?::\d{2})?(?::\d{2})?$/)?.[1]
+  if (!startHour || !endHour) return null
+  const label = `${Number(startHour)}-${Number(endHour)}`
+  return (SLOTS as readonly string[]).includes(label) ? label : null
 }
 
 export function distanceKm(from: Coordinates, to: Coordinates): number {

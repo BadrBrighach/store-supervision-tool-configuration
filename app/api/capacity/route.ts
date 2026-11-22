@@ -5,27 +5,33 @@ import { z } from "zod"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { storeSlotCapacity } from "@/lib/db/schema"
-import { getRedashOrders } from "@/lib/backoffice/redash"
+import { getRedashOrders, isCancelledStatus } from "@/lib/backoffice/redash"
 import { mockStores } from "@/lib/backoffice/mock"
 import { SLOTS } from "@/lib/constants"
-import { normalizeAddress } from "@/lib/ops-domain"
+import { normalizeStoreName, parseDeliveryDate, slotLabelFromTimes } from "@/lib/ops-domain"
 
 const capacitySchema = z.object({
   storeId: z.string().trim().min(1).max(80),
   slots: z.array(z.object({ label: z.enum(SLOTS), capacity: z.number().int().min(0).max(10000) })).length(SLOTS.length),
 }).refine(({ slots }) => new Set(slots.map((slot) => slot.label)).size === SLOTS.length)
 
-function slotFromTimes(start: string, end: string): string | null {
-  const startHour = start.trim().match(/^(\d{1,2})/)?.[1]
-  const endHour = end.trim().match(/^(\d{1,2})/)?.[1]
-  if (!startHour || !endHour) return null
-  return `${Number(startHour)}-${Number(endHour)}`
+function sameStore(redashStore: string, storeName: string): boolean {
+  const source = normalizeStoreName(redashStore)
+  const candidate = normalizeStoreName(storeName)
+  return Boolean(source && candidate) && (source === candidate || source.includes(candidate) || candidate.includes(source))
 }
 
-function sameStore(redashStore: string, storeName: string): boolean {
-  const source = normalizeAddress(redashStore)
-  const candidate = normalizeAddress(storeName)
-  return source === candidate || source.includes(candidate) || candidate.includes(source)
+function todayInMorocco(): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Casablanca",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+  const year = parts.find((part) => part.type === "year")?.value ?? ""
+  const month = parts.find((part) => part.type === "month")?.value ?? ""
+  const day = parts.find((part) => part.type === "day")?.value ?? ""
+  return `${year}-${month}-${day}`
 }
 
 async function getUserId() {
@@ -33,7 +39,7 @@ async function getUserId() {
   return session?.user?.id ?? null
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getUserId()
   if (!userId) return NextResponse.json({ error: "Authentification requise." }, { status: 401 })
 
@@ -42,8 +48,22 @@ export async function GET() {
     getRedashOrders().then((result) => ({ orders: result.orders, available: true })).catch(() => ({ orders: [], available: false })),
   ])
   const capacityByKey = new Map(saved.map((entry) => [`${entry.storeId}:${entry.slotLabel}`, entry.capacity]))
-  const latestDate = redashResult.orders.map((order) => order.orderDate).sort().at(-1) ?? null
-  const dailyOrders = latestDate ? redashResult.orders.filter((order) => order.orderDate === latestDate) : []
+  const datedOrders = redashResult.orders.flatMap((order) => {
+    const deliveryDate = parseDeliveryDate(order.deliveryDay)
+    return deliveryDate && !isCancelledStatus(order.status) ? [{ order, deliveryDate }] : []
+  })
+  const availableDates = [...new Set(datedOrders.map((entry) => entry.deliveryDate))].sort()
+  const requestedDate = new URL(request.url).searchParams.get("date")
+  const today = todayInMorocco()
+  const latestPastDate = availableDates.filter((date) => date <= today).at(-1)
+  const selectedDate = requestedDate && availableDates.includes(requestedDate)
+    ? requestedDate
+    : availableDates.includes(today)
+      ? today
+      : latestPastDate ?? availableDates[0] ?? null
+  const dailyOrders = selectedDate
+    ? datedOrders.filter((entry) => entry.deliveryDate === selectedDate).map((entry) => entry.order)
+    : []
   const stores = mockStores.map((store) => ({
     id: store.id,
     name: store.name,
@@ -51,11 +71,11 @@ export async function GET() {
     slots: SLOTS.map((label) => ({
       label,
       capacity: capacityByKey.get(`${store.id}:${label}`) ?? 0,
-      reservations: dailyOrders.filter((order) => sameStore(order.store, store.name) && slotFromTimes(order.deliveryStart, order.deliveryEnd) === label).length,
+      reservations: dailyOrders.filter((order) => sameStore(order.store, store.name) && slotLabelFromTimes(order.deliveryStart, order.deliveryEnd) === label).length,
     })),
   }))
 
-  return NextResponse.json({ stores, selectedDate: latestDate, usageAvailable: redashResult.available }, { headers: { "Cache-Control": "private, no-store" } })
+  return NextResponse.json({ stores, selectedDate, availableDates, usageAvailable: redashResult.available }, { headers: { "Cache-Control": "private, no-store" } })
 }
 
 export async function PUT(request: Request) {

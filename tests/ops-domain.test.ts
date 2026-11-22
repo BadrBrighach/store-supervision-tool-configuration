@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { demoPromotionOrders, mockStores } from "@/lib/backoffice/mock"
-import { distanceKm, findNearbyOrderClusters, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, parseCoordinates } from "@/lib/ops-domain"
+import { distanceKm, findNearbyOrderClusters, findPossiblePromoAbuse, isWithinCircle, normalizeAddress, normalizeStoreName, parseCoordinates, parseDeliveryDate, slotLabelFromTimes } from "@/lib/ops-domain"
 import { checkStoreCoverage } from "@/lib/zone-engine"
 import type { Store } from "@/lib/types"
 
@@ -56,6 +56,24 @@ describe("nearby orders", () => {
       coordinates: { lat: 34.0321, lng: -5.0414 },
     }))
     expect(findNearbyOrderClusters(orders)).toHaveLength(0)
+  })
+})
+
+describe("capacity order matching", () => {
+  it("maps the backoffice Al Mazar label to the El Mazar store", () => {
+    expect(normalizeStoreName("Hyper Al Mazar")).toBe(normalizeStoreName("El Mazar"))
+  })
+
+  it("parses Moroccan delivery dates and rejects impossible dates", () => {
+    expect(parseDeliveryDate("22/11/26")).toBe("2026-11-22")
+    expect(parseDeliveryDate("2026-11-22")).toBe("2026-11-22")
+    expect(parseDeliveryDate("31/02/2026")).toBeNull()
+  })
+
+  it("maps Redash time values to the configured two-hour slot labels", () => {
+    expect(slotLabelFromTimes("10:00:00", "12:00:00")).toBe("10-12")
+    expect(slotLabelFromTimes("18:00:00", "20:00:00")).toBe("18-20")
+    expect(slotLabelFromTimes("08:00:00", "10:00:00")).toBeNull()
   })
 })
 

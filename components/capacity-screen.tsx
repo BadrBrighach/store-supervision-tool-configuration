@@ -2,11 +2,11 @@
 
 import { useState } from "react"
 import useSWR from "swr"
-import { AlertTriangle, Check, Clock3, RefreshCw, Store as StoreIcon, XCircle } from "lucide-react"
+import { AlertTriangle, CalendarDays, Check, Clock3, RefreshCw, Store as StoreIcon, XCircle } from "lucide-react"
 
 type CapacitySlot = { label: string; capacity: number; reservations: number }
 type CapacityStore = { id: string; name: string; city: string; slots: CapacitySlot[] }
-type CapacityResponse = { stores: CapacityStore[]; selectedDate: string | null; usageAvailable: boolean }
+type CapacityResponse = { stores: CapacityStore[]; selectedDate: string | null; availableDates: string[]; usageAvailable: boolean }
 
 const fetcher = async (url: string): Promise<CapacityResponse> => {
   const response = await fetch(url)
@@ -15,8 +15,13 @@ const fetcher = async (url: string): Promise<CapacityResponse> => {
   return payload
 }
 
+function formatCapacityDate(value: string): string {
+  return new Intl.DateTimeFormat("fr-MA", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`))
+}
+
 export function CapacityScreen() {
-  const { data, error, isLoading, mutate } = useSWR("/api/capacity", fetcher)
+  const [selectedDate, setSelectedDate] = useState("")
+  const { data, error, isLoading, mutate } = useSWR(selectedDate ? `/api/capacity?date=${encodeURIComponent(selectedDate)}` : "/api/capacity", fetcher)
   const [selectedStoreId, setSelectedStoreId] = useState("")
   const selectedStore = data?.stores.find((store) => store.id === selectedStoreId) ?? data?.stores[0]
   const totalCapacity = selectedStore?.slots.reduce((total, slot) => total + slot.capacity, 0) ?? 0
@@ -33,13 +38,16 @@ export function CapacityScreen() {
       {selectedStore && <>
         <div className="capacity-overview-grid">
           <article className="feature-card capacity-overview-card"><span className="feature-icon feature-icon-green"><StoreIcon /></span><small>MAGASIN SÉLECTIONNÉ</small><strong>{selectedStore.name}</strong><span>{selectedStore.city}</span></article>
-          <article className="feature-card capacity-overview-card"><span className="feature-icon feature-icon-blue"><Clock3 /></span><small>PLACES DU JOUR</small><strong>{totalCapacity.toLocaleString("fr-FR")}</strong><span>Capacité existante · tous les créneaux</span></article>
-          <article className="feature-card capacity-overview-card"><span className="feature-icon feature-icon-amber"><Check /></span><small>COMMANDES DU JOUR</small><strong>{totalReservations.toLocaleString("fr-FR")}</strong><span>{data?.selectedDate ?? (data?.usageAvailable ? "Aucune commande" : "Usage Redash indisponible")}</span></article>
+          <article className="feature-card capacity-overview-card"><span className="feature-icon feature-icon-blue"><Clock3 /></span><small>CAPACITÉ TOTALE</small><strong>{totalCapacity.toLocaleString("fr-FR")}</strong><span>Places configurées · tous les créneaux</span></article>
+          <article className="feature-card capacity-overview-card"><span className="feature-icon feature-icon-amber"><Check /></span><small>COMMANDES À LIVRER</small><strong>{totalReservations.toLocaleString("fr-FR")}</strong><span>{data?.selectedDate ? formatCapacityDate(data.selectedDate) : data?.usageAvailable ? "Aucune commande" : "Usage Redash indisponible"}</span></article>
         </div>
         <section className="feature-card capacity-panel">
           <div className="capacity-panel-heading">
-            <div><span className="eyebrow">SUIVI DES CRÉNEAUX</span><h2>{selectedStore.name}</h2><p>Le nombre de commandes et le niveau de remplissage sont affichés en lecture seule.</p></div>
-            <label className="capacity-store-select"><span className="sr-only">Choisir un magasin</span><StoreIcon aria-hidden="true" /><select value={selectedStore.id} onChange={(event) => setSelectedStoreId(event.target.value)}>{data?.stores.map((store) => <option key={store.id} value={store.id}>{store.name} · {store.city}</option>)}</select></label>
+            <div><span className="eyebrow">SUIVI DES CRÉNEAUX</span><h2>{selectedStore.name}</h2><p>Commandes regroupées par jour prévu de livraison et par créneau.</p></div>
+            <div className="capacity-panel-controls">
+              <label className="capacity-store-select"><span className="sr-only">Choisir un magasin</span><StoreIcon aria-hidden="true" /><select value={selectedStore.id} onChange={(event) => setSelectedStoreId(event.target.value)}>{data?.stores.map((store) => <option key={store.id} value={store.id}>{store.name} · {store.city}</option>)}</select></label>
+              <label className="capacity-store-select capacity-date-select"><span className="sr-only">Choisir la date de livraison</span><CalendarDays aria-hidden="true" /><select aria-label="Choisir la date de livraison" value={selectedDate || data?.selectedDate || ""} onChange={(event) => setSelectedDate(event.target.value)} disabled={!data?.availableDates.length}>{data?.availableDates.map((date) => <option key={date} value={date}>{formatCapacityDate(date)}</option>)}</select></label>
+            </div>
           </div>
           <div className="capacity-slot-list">
             {selectedStore.slots.map((slot) => {
@@ -61,7 +69,7 @@ export function CapacityScreen() {
             })}
           </div>
           {!data?.usageAvailable && <p className="feature-message" role="status">Le nombre de commandes du jour n’est pas disponible depuis Redash.</p>}
-          <div className="capacity-panel-footer"><span>{data?.selectedDate ? `Commandes mesurées le ${data.selectedDate}` : "Commandes mesurées depuis Redash"}</span><span>Presque plein à partir de 80 % · les capacités ne sont pas modifiables ici</span></div>
+          <div className="capacity-panel-footer"><span>{data?.selectedDate ? `Livraison prévue le ${formatCapacityDate(data.selectedDate)} · commandes actives` : "Date de livraison indisponible"}</span><span>Presque plein à partir de 80 % · les capacités ne sont pas modifiables ici</span></div>
         </section>
       </>}
     </section>
