@@ -4,6 +4,7 @@ export type RedashOrder = {
   orderDate: string
   orderTimestamp: number
   orderNumber: string
+  customerId: string
   store: string
   status: string
   initialAmount: number
@@ -117,6 +118,7 @@ export async function getRedashOrders(): Promise<{ headers: string[]; orders: Re
       orderDate: parsedDate.date,
       orderTimestamp: parsedDate.timestamp,
       orderNumber: raw["Order Number"]?.trim() ?? "",
+      customerId: raw["Customer id"]?.trim() ?? "",
       store: raw.Store?.trim() || "Magasin non renseigné",
       status: raw.Status?.trim() || "unknown",
       initialAmount: parseAmount(raw["Initial Amount"]),

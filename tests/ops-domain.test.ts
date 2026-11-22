@@ -26,11 +26,12 @@ describe("zone distance rules", () => {
     expect(distanceKm(casablanca, { lat: 34.0209, lng: -6.8416 })).toBeCloseTo(distanceKm({ lat: 34.0209, lng: -6.8416 }, casablanca), 8)
   })
 
-  it("includes the exact 21 km boundary and excludes the next point beyond it", () => {
+  it("includes the exact 6 km boundary and excludes the next point beyond it", () => {
     const origin = { lat: 33.5731, lng: -7.5898 }
-    const inside = { lat: 33.75, lng: -7.5898 }
-    const outside = { lat: 33.77, lng: -7.5898 }
-    expect(isWithinCircle(origin, inside)).toBe(true)
+    const sixKmInDegrees = (6 / 6371.0088) * (180 / Math.PI)
+    const boundary = { lat: origin.lat + sixKmInDegrees, lng: origin.lng }
+    const outside = { lat: boundary.lat + 0.00001, lng: origin.lng }
+    expect(isWithinCircle(origin, boundary)).toBe(true)
     expect(isWithinCircle(origin, outside)).toBe(false)
   })
 })
@@ -48,7 +49,7 @@ describe("store coverage by direct distance", () => {
   it("finds the Casablanca stores near the supplied customer coordinates", () => {
     const customer = { lat: 33.532231, lng: -7.647037 }
     const results = checkStoreCoverage(customer, mockStores)
-    expect(results.map((result) => result.store.name)).toEqual(["Sidi Maarouf", "Dar Bouazza"])
+    expect(results.map((result) => result.store.name)).toEqual(["Sidi Maarouf"])
     expect(results[0].distanceStraightKm).toBeLessThan(1)
   })
 

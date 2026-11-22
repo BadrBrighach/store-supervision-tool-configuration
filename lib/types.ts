@@ -45,22 +45,39 @@ export type OpsOrder = {
   createdAt: string
 }
 
-export type OrderSearchResponse = { mode: "demo" | "live"; orders: OpsOrder[] }
-export type PromotionOrder = Omit<Pick<OpsOrder, "orderNumber" | "customerId" | "customerName" | "phone" | "status" | "promoCode" | "deliveryAddress" | "createdAt">, "promoCode"> & { promoCode: string }
-
-export type PromotionCluster = {
-  address: string
-  promoCode: string
-  customerCount: number
-  orders: PromotionOrder[]
+export type RedashSearchOrder = {
+  orderDate: string
+  orderNumber: string
+  customerId: string
+  store: string
+  status: string
+  totalPaid: number
+  initialAmount: number
+  deliveryDay: string
+  deliveryStart: string
+  deliveryEnd: string
+  productCount: number
+  deliveryType: string
 }
-
+export type OrderSearchResponse = { mode: "demo" | "live"; orders: Array<OpsOrder | RedashSearchOrder> }
+export type PromotionOrder = Omit<Pick<OpsOrder, "orderNumber" | "customerId" | "customerName" | "phone" | "status" | "promoCode" | "deliveryAddress" | "createdAt">, "promoCode"> & { promoCode: string }
+export type FraudTaggedOrder = { orderNumber: string; customerId: string; store: string; status: string; orderDate: string }
 export type PromotionAnalysisResponse = {
   mode: "demo" | "live"
   promoCode: string
   promoOrderCount: number
   implicatedAccounts: number
   promotions: PromotionCluster[]
+  promoDataAvailable?: boolean
+  fraudTaggedOrders?: FraudTaggedOrder[]
+  missingPromoFields?: string[]
+}
+
+export type PromotionCluster = {
+  address: string
+  promoCode: string
+  customerCount: number
+  orders: PromotionOrder[]
 }
 
 export type OperationsPreferences = {

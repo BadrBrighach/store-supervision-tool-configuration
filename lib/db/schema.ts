@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -54,3 +54,11 @@ export const opsPreferences = pgTable("ops_preferences", {
   zoneMode: text("zoneMode").notNull().default("route"),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 })
+
+export const storeSlotCapacity = pgTable("store_slot_capacity", {
+  userId: text("userId").notNull(),
+  storeId: text("storeId").notNull(),
+  slotLabel: text("slotLabel").notNull(),
+  capacity: integer("capacity").notNull().default(0),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+}, (table) => [primaryKey({ name: "store_slot_capacity_pkey", columns: [table.userId, table.storeId, table.slotLabel] })])

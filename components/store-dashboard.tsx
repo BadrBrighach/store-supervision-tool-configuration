@@ -6,6 +6,7 @@ import { OrdersOverview } from "@/components/orders-overview"
 import { ZoneChecker } from "@/components/zone-checker"
 import { OrdersScreen } from "@/components/orders-screen"
 import { PromotionsScreen } from "@/components/promotions-screen"
+import { CapacityScreen } from "@/components/capacity-screen"
 import { SettingsScreen } from "@/components/settings-screen"
 import {
   AlertTriangle,
@@ -17,6 +18,7 @@ import {
   LogOut,
   MapPin,
   Search,
+  Gauge,
   Settings2,
   Store as StoreIcon,
 } from "lucide-react"
@@ -27,6 +29,7 @@ function Sidebar({ activeTab, onTabChange, demoMode }: { activeTab: string; onTa
     { id: "zones", label: "Zone client", icon: MapPin },
     { id: "orders", label: "Commandes", icon: Command },
     { id: "promos", label: "Chasseurs de promo", icon: AlertTriangle },
+    { id: "capacity", label: "Capacité magasin", icon: Gauge },
   ]
 
   return (
@@ -51,7 +54,7 @@ function Sidebar({ activeTab, onTabChange, demoMode }: { activeTab: string; onTa
 
 export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBrowserKey: string; userName: string; demoMode: boolean }) {
   const [activeTab, setActiveTab] = useState("stores")
-  const navLabels: Record<string, string> = { stores: "Vue d’ensemble", zones: "Zone client", orders: "Commandes", promos: "Chasseurs de promo", settings: "Paramètres" }
+  const navLabels: Record<string, string> = { stores: "Vue d’ensemble", zones: "Zone client", orders: "Commandes", promos: "Chasseurs de promo", capacity: "Capacité magasin", settings: "Paramètres" }
 
   return (
     <div className="app-shell">
@@ -70,6 +73,7 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
             {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} demoMode={demoMode} />}
             {activeTab === "orders" && <OrdersScreen />}
             {activeTab === "promos" && <PromotionsScreen />}
+            {activeTab === "capacity" && <CapacityScreen />}
             {activeTab === "settings" && <SettingsScreen demoMode={demoMode} />}
           </div>
         )}

@@ -63,6 +63,19 @@ export function OrdersOverview() {
   const [selectedDay, setSelectedDay] = useState("")
   const { data, error, isLoading, mutate } = useSWR<DailySummary>(`/api/overview${selectedDay ? `?date=${encodeURIComponent(selectedDay)}` : ""}`, fetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
   const activeDay = selectedDay || data?.selectedDay || ""
+  const slotStats = data ? [...data.orders.reduce((totals, order) => {
+    const start = order.deliveryStart.slice(0, 5)
+    const end = order.deliveryEnd.slice(0, 5)
+    const label = start ? `${start}${end ? `–${end}` : ""}` : "Sans créneau"
+    totals.set(label, (totals.get(label) ?? 0) + 1)
+    return totals
+  }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).slice(0, 5) : []
+  const busiestStore = data?.stores.slice().sort((a, b) => b.orders - a.orders)[0]
+  const cancellationReasons = data ? [...data.orders.reduce((reasons, order) => {
+    if (order.cancelReason) reasons.set(order.cancelReason, (reasons.get(order.cancelReason) ?? 0) + 1)
+    return reasons
+  }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]) : []
+  const topCancellationReason = cancellationReasons[0]
 
   return (
     <section className="overview-page" aria-labelledby="overview-title">
@@ -87,6 +100,20 @@ export function OrdersOverview() {
           <article className="overview-stat overview-stat-blue"><span>Commandes reçues</span><strong>{data.totalOrders.toLocaleString("fr-FR")}</strong><small>{displayDate(data.selectedDay)}</small></article>
           <article className="overview-stat overview-stat-coral"><span>Commandes annulées</span><strong>{data.cancelledOrders.toLocaleString("fr-FR")}</strong><small>{data.totalOrders ? `${Math.round(data.cancelledOrders / data.totalOrders * 100)} % des commandes` : "Aucune commande"}</small></article>
           <article className="overview-stat overview-stat-green"><span>Montant payé</span><strong>{money(data.collectedAmount)}</strong><small>Sur les commandes de la journée</small></article>
+        </div>
+
+        <div className="overview-insights-grid" aria-label="Indicateurs opérationnels complémentaires">
+          <section className="overview-panel insight-panel" aria-labelledby="slot-insights-title">
+            <div className="overview-panel-heading"><div><h2 id="slot-insights-title">Créneaux les plus chargés</h2><p>Répartition des commandes de la journée</p></div><span className="count-badge">{slotStats.length} créneaux</span></div>
+            <div className="slot-insights-list">{slotStats.map(([label, count]) => <div className="slot-insight-row" key={label}><span>{label}</span><div className="store-total-track" role="img" aria-label={`${label}: ${count} commandes`}><span style={{ width: `${data.orders.length ? Math.max(3, count / data.orders.length * 100) : 0}%` }} /></div><strong>{count}</strong></div>)}{!slotStats.length && <div className="overview-empty">Aucun créneau renseigné.</div>}</div>
+          </section>
+          <section className="overview-panel insight-panel" aria-labelledby="watch-title">
+            <div className="overview-panel-heading"><div><h2 id="watch-title">À surveiller</h2><p>Les points d’attention du jour</p></div></div>
+            <div className="watch-insight-list">
+              <article><span className="watch-insight-label">Magasin le plus actif</span><strong>{busiestStore?.name ?? "—"}</strong><small>{busiestStore ? `${busiestStore.orders} commandes · ${busiestStore.cancelled} annulées` : "Aucune commande"}</small></article>
+              <article><span className="watch-insight-label">Motif d’annulation fréquent</span><strong>{topCancellationReason?.[0] ?? "Aucun motif renseigné"}</strong><small>{topCancellationReason ? `${topCancellationReason[1]} commande${topCancellationReason[1] === 1 ? "" : "s"}` : `${data.cancelledOrders} annulation${data.cancelledOrders === 1 ? "" : "s"} au total`}</small></article>
+            </div>
+          </section>
         </div>
 
         <div className="overview-layout">

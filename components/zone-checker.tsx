@@ -101,7 +101,6 @@ function ZoneMap({
 
 export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserKey: string; demoMode?: boolean }) {
   const [input, setInput] = useState("")
-  const [addressQuery, setAddressQuery] = useState("")
   const [address, setAddress] = useState("")
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null)
   const [message, setMessage] = useState("")
@@ -160,18 +159,6 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
     }
   }
 
-  async function geocode(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    try {
-      const response = await fetch("/api/maps/geocode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: addressQuery }) })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error ?? "Adresse introuvable.")
-      await checkLocation(result.coordinates as Coordinates, result.address as string)
-    } catch (geocodeError) {
-      setMessage(geocodeError instanceof Error ? geocodeError.message : "Le géocodage a échoué.")
-    }
-  }
-
   function useCurrentLocation() {
     if (!navigator.geolocation) {
       setMessage("La géolocalisation n’est pas disponible sur cet appareil.")
@@ -205,11 +192,6 @@ export function ZoneChecker({ mapsBrowserKey, demoMode = false }: { mapsBrowserK
             <label htmlFor="zone-coordinates">Coordonnées ou lien Google Maps</label>
             <div className="input-with-action"><input id="zone-coordinates" value={input} onChange={(event) => setInput(event.target.value)} placeholder="33.5731, -7.5898 ou lien Maps" /><button type="submit" className="icon-button" aria-label="Charger les coordonnées"><Search /></button></div>
           </form>
-          {!demoMode && <form className="geocode-form" onSubmit={geocode}>
-            <label htmlFor="zone-address">Adresse à géocoder</label>
-            <div className="input-with-action"><input id="zone-address" value={addressQuery} onChange={(event) => setAddressQuery(event.target.value)} placeholder="Adresse, quartier ou ville" minLength={3} /><button type="submit" className="icon-button" aria-label="Géocoder l’adresse" disabled={!addressQuery.trim()}><Search /></button></div>
-          </form>}
-          {demoMode && <p className="field-help">Le géocodage et les coordonnées réelles sont désactivés en mode démo.</p>}
           <div className="zone-form-actions"><button type="button" className="feature-secondary" onClick={useCurrentLocation}><Crosshair /> Utiliser ma position</button><span>Les adresses Places sont limitées au Maroc.</span></div>
           {(message || error) && <p className="feature-message" role="status">{error?.message ?? message}</p>}
           {coordinates && <div className="location-summary"><MapPin /><div><strong>{address || "Point sélectionné"}</strong><small>{coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}</small></div></div>}
