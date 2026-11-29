@@ -53,17 +53,19 @@ Le déploiement cible Next.js/Vercel. Configurer les mêmes variables côté ser
 
 ## API interne Next.js
 
-Toutes les routes ci-dessous sont protégées par Better Auth, sauf l’API auth. Ce sont des routes internes à l’application; elles ne prétendent pas décrire l’API du backoffice.
+Le dashboard et ses mutations sont réservés aux utilisateurs Better Auth. En développement sans session, certaines routes de lecture ne renvoient que des fixtures fictives; elles n’exposent pas les données réelles. Le tableau décrit des routes internes à l’application et non l’API du backoffice.
 
 | Méthode | Route | Usage |
 | --- | --- | --- |
-| `GET` | `/api/stores` | Liste magasin et créneaux via l’adaptateur |
+| `GET` | `/api/stores` | Liste de magasins via l’adaptateur |
 | `GET` | `/api/stores/:id/slots` | Créneaux d’un magasin |
-| `GET` | `/api/orders/:numero` | Détail d’une commande |
-| `GET` | `/api/orders?q=...` | Recherche d’une commande |
-| `GET` | `/api/orders?promo=...` | Commandes portant un code promo |
+| `GET` | `/api/overview?date=AAAA-MM-JJ` | Indicateurs, comparaison J−7, alertes, timings et commandes Redash pour la journée |
+| `GET`, `PUT` | `/api/capacity?date=AAAA-MM-JJ` / `/api/capacity` | Lecture des réservations/capacités et sauvegarde des capacités par utilisateur |
+| `GET` | `/api/overview/export?date=AAAA-MM-JJ` | Export CSV de la journée |
+| `GET` | `/api/orders/:numero` | Détail d’une commande via l’adaptateur |
+| `GET` | `/api/orders?q=...&period=recent|history` | Recherche de commandes |
 | `GET` | `/api/promotions` | Agrégation des usages répétés du code surveillé |
-| `POST` | `/api/zone-check` | Évaluation de la couverture à partir des coordonnées/polygones backoffice |
+| `POST` | `/api/zone-check` | Évaluation de la couverture à partir des coordonnées/polygones disponibles |
 | `POST` | `/api/maps/geocode` | Géocodage serveur d’une adresse marocaine |
 | `POST` | `/api/maps/route` | Calcul de distance, durée et polyligne côté serveur |
 | `GET`, `PUT` | `/api/preferences` | Lire/enregistrer les préférences de l’utilisateur courant |

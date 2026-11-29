@@ -25,6 +25,30 @@ Les routes `/api/*` répertoriées dans le README sont les endpoints **internes*
 
 À réception de la documentation, ajouter une validation Zod explicite de chaque réponse réelle et les conversions dans `lib/backoffice/mappers.ts`. Ne pas modifier les composants pour refléter la forme brute de l’API.
 
+## Données Redash utilisées par le tableau de bord actuel
+
+Le flux « Vue d’ensemble », « Magasins », « Créneaux », « Commandes » et « Alertes » réutilise le résultat CSV Redash déjà consommé dans `lib/backoffice/redash.ts`. Ce n’est pas un endpoint backoffice documenté. Le mapping existant est :
+
+| Colonne Redash | Champ interne | Utilisation |
+| --- | --- | --- |
+| `Order Date` | `orderDate`, `orderTimestamp` | Date de commande et heure du graphique (affichée au fuseau `Africa/Casablanca`) |
+| `Order Number` | `orderNumber` | Identifiant et ouverture du panneau de détail |
+| `Customer id` | `customerId` | Identifiant client disponible et affichable dans le panneau de détail |
+| `Store` | `store` | Regroupement et filtres par magasin |
+| `Status` | `status` | Répartition des statuts et règles d’alerte |
+| `Initial Amount` | `initialAmount` | Valeur initiale et panier moyen |
+| `Total Amount Paid` | `totalPaid` | Montant encaissé |
+| `Day Of Delivery` | `deliveryDay` | Date de livraison |
+| `Debut De Creneau`, `Fin De Creneau` | `deliveryStart`, `deliveryEnd` | Affectation aux six créneaux configurés |
+| `Number Of Products` | `productCount` | Nombre d’articles uniquement |
+| `Delivery Type` | `deliveryType` | Type de livraison affiché |
+| `Organization` | `organization` | Métadonnée optionnelle |
+| `Cancel_reason` | `cancelReason` | Motif d’annulation lorsqu’il est fourni |
+| `Date d'acceptation prep`, `Order Preparation End` | valeurs brutes Redash | Durée moyenne de préparation par magasin/créneau |
+| `Date d'assignation`, `Date de cloture` | valeurs brutes Redash | Durée moyenne de livraison par magasin/créneau |
+
+Le flux overview ne fournit pas les noms d’articles, l’adresse, les coordonnées client, le code promo ni les coordonnées de contact; son panneau indique explicitement ces limites. Les formats de magasins utilisés uniquement pour filtrer/étiqueter l’interface sont des exemples illustratifs, à remplacer dès que la source magasins fournit un champ fiable. Les vues calculent des agrégations côté client à partir de `/api/overview` et `/api/capacity`, sans modifier le contrat Redash ou backoffice.
+
 ## Informations à transmettre pour débloquer le mode réel
 
 1. URL de base, méthode d’authentification et règles de pagination/limite de débit.

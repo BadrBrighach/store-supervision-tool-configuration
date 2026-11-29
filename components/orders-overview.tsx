@@ -1,58 +1,30 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
-import { ArrowDownToLine, CalendarDays, Clock3, RotateCw } from "lucide-react"
+import { ArrowUpRight, Clock3, PackageSearch } from "lucide-react"
 import { OverviewPriorityPanels } from "@/components/overview-priority-panels"
+import { OrdersByHourChart } from "@/components/orders-by-hour-chart"
+import { OrderDetailDrawer } from "@/components/order-detail-drawer"
+import { getIllustrativeStoreFormat, getOrderMetrics, getSlotDistribution, getStatusLabel, getStoreSummaries, isCancelledStatus, type CapacityStore, type DashboardFilters, type DashboardOrder, type DashboardSummary } from "@/lib/dashboard-analytics"
+import { normalizeStoreName } from "@/lib/ops-domain"
+import type { Store } from "@/lib/types"
 
-type DailyOrder = {
-  orderDate: string
-  orderTimestamp: number
-  orderNumber: string
-  store: string
-  status: string
-  initialAmount: number
-  totalPaid: number
-  deliveryDay: string
-  deliveryStart: string
-  deliveryEnd: string
-  productCount: number
-  deliveryType: string
-  organization: string
-  cancelReason: string
-}
-type DailySummary = {
-  mode: "live"
-  selectedDay: string
-  availableDays: string[]
-  generatedAt: string
-  totalOrders: number
-  cancelledOrders: number
-  collectedAmount: number
-  initialAmount: number
-  metrics: { totalValue: number; averageBasket: number; paidAmount: number; pendingAmount: number; paidOrders: number; pendingOrders: number; activeOrders: number }
-  comparison: { date: string; metrics: { totalValue: number; averageBasket: number; paidAmount: number; pendingAmount: number; paidOrders: number; pendingOrders: number; activeOrders: number } } | null
-  alerts: { kind: "warning" | "danger" | "info"; title: string; description: string; orderNumber?: string }[]
-  funnel: { label: string; count: number }[]
-  timings: { store: string; slot: string; preparationMinutes: number | null; deliveryMinutes: number | null; samples: number }[]
-  stores: { name: string; orders: number; cancelled: number; collected: number; initialAmount: number }[]
-  orders: DailyOrder[]
-}
-type CapacitySnapshot = { stores: { name: string; slots: { label: string; capacity: number; reservations: number }[] }[] }
-
-const fetcher = async (url: string): Promise<DailySummary> => {
+const fetcher = async (url: string): Promise<DashboardSummary> => {
   const response = await fetch(url)
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null)
-    throw new Error(payload?.error ?? "Impossible de charger l’activité.")
-  }
-  return response.json()
+  const payload = await response.json()
+  if (!response.ok) throw new Error(payload.error ?? "Impossible de charger l’activité.")
+  return payload as DashboardSummary
+}
+const capacityFetcher = async (url: string): Promise<{ stores: CapacityStore[] }> => {
+  const response = await fetch(url)
+  const payload = await response.json()
+  if (!response.ok) throw new Error(payload.error ?? "Capacités indisponibles")
+  return payload as { stores: CapacityStore[] }
 }
 
-const capacityFetcher = async (url: string): Promise<CapacitySnapshot> => {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error("Capacités indisponibles")
-  return response.json()
+function money(value: number) {
+  return new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD", maximumFractionDigits: 0 }).format(value)
 }
 
 function displayDate(date: string) {
@@ -60,106 +32,75 @@ function displayDate(date: string) {
   return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD", maximumFractionDigits: 2 }).format(value)
-}
-
-function statusLabel(status: string) {
-  const key = status.toLocaleLowerCase("fr")
-  if (key.includes("cancel") || key.includes("annul")) return "Annulée"
-  if (key === "fulfilled") return "Terminée"
-  if (key === "new") return "Nouvelle"
-  return status || "Inconnue"
-}
-
-export function OrdersOverview({ searchQuery = "" }: { searchQuery?: string }) {
-  const [selectedDay, setSelectedDay] = useState("")
-  const { data, error, isLoading, mutate } = useSWR<DailySummary>(`/api/overview${selectedDay ? `?date=${encodeURIComponent(selectedDay)}` : ""}`, fetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
+export function OrdersOverview({ searchQuery = "", selectedDay = "", filters = { format: "", city: "", status: "" }, stores = [], refreshKey = 0, refreshInterval = 30_000, onOverviewMeta }: {
+  searchQuery?: string
+  selectedDay?: string
+  filters?: DashboardFilters
+  stores?: Store[]
+  refreshKey?: number
+  refreshInterval?: number
+  onOverviewMeta?: (date: string, generatedAt: string) => void
+}) {
+  const overviewUrl = `/api/overview${selectedDay ? `?date=${encodeURIComponent(selectedDay)}` : ""}`
+  const { data, error, isLoading, mutate } = useSWR(overviewUrl, fetcher, { refreshInterval, revalidateOnFocus: true })
   const activeDay = selectedDay || data?.selectedDay || ""
-  const { data: capacityData } = useSWR<CapacitySnapshot>(activeDay ? `/api/capacity?date=${encodeURIComponent(activeDay)}` : null, capacityFetcher, { refreshInterval: 30_000, revalidateOnFocus: true })
-  const slotStats = data ? [...data.orders.reduce((totals, order) => {
-    const start = order.deliveryStart.slice(0, 5)
-    const end = order.deliveryEnd.slice(0, 5)
-    const label = start ? `${start}${end ? `–${end}` : ""}` : "Sans créneau"
-    totals.set(label, (totals.get(label) ?? 0) + 1)
-    return totals
-  }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).slice(0, 5) : []
-  const busiestStore = data?.stores.slice().sort((a, b) => b.orders - a.orders)[0]
-  const cancellationReasons = data ? [...data.orders.reduce((reasons, order) => {
-    if (order.cancelReason) reasons.set(order.cancelReason, (reasons.get(order.cancelReason) ?? 0) + 1)
-    return reasons
-  }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]) : []
-  const topCancellationReason = cancellationReasons[0]
+  const { data: capacityData, error: capacityError, mutate: mutateCapacity } = useSWR(activeDay ? `/api/capacity?date=${encodeURIComponent(activeDay)}` : null, capacityFetcher, { refreshInterval, revalidateOnFocus: true })
+  const [selectedOrder, setSelectedOrder] = useState<DashboardOrder | null>(null)
+
+  useEffect(() => {
+    if (refreshKey > 0) void Promise.all([mutate(), mutateCapacity()])
+  }, [refreshKey, mutate, mutateCapacity])
+  useEffect(() => {
+    if (data) onOverviewMeta?.(data.selectedDay, data.generatedAt)
+  }, [data?.selectedDay, data?.generatedAt, onOverviewMeta])
+
+  const storesByName = useMemo(() => new Map(stores.map((store) => [normalizeStoreName(store.name), store])), [stores])
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase("fr")
-  const filteredOrders = (data?.orders ?? []).filter((order) => !normalizedQuery || [order.orderNumber, order.store, order.status, order.deliveryType].some((value) => value.toLocaleLowerCase("fr").includes(normalizedQuery)))
+  const filteredOrders = (data?.orders ?? []).filter((order) => {
+    const store = storesByName.get(normalizeStoreName(order.store))
+    const format = getIllustrativeStoreFormat(order.store)
+    const matchesQuery = !normalizedQuery || [order.orderNumber, order.store, order.status, order.deliveryType].some((value) => value.toLocaleLowerCase("fr").includes(normalizedQuery))
+    return matchesQuery && (!filters.city || store?.city === filters.city) && (!filters.status || store?.status === filters.status) && (!filters.format || format === filters.format)
+  })
+  const viewData = useMemo(() => data ? {
+    ...data,
+    totalOrders: filteredOrders.length,
+    cancelledOrders: filteredOrders.filter((order) => isCancelledStatus(order.status)).length,
+    metrics: getOrderMetrics(filteredOrders),
+    comparison: normalizedQuery || filters.city || filters.status || filters.format ? null : data.comparison,
+    stores: getStoreSummaries(filteredOrders),
+    orders: filteredOrders,
+  } : null, [data, filteredOrders, normalizedQuery, filters.city, filters.status, filters.format])
+  const filteredCapacity = (capacityData?.stores ?? []).filter((capacityStore) => {
+    const store = storesByName.get(normalizeStoreName(capacityStore.name))
+    return (!filters.city || store?.city === filters.city) && (!filters.status || store?.status === filters.status) && (!filters.format || getIllustrativeStoreFormat(capacityStore.name) === filters.format)
+  })
+  const latestOrders = filteredOrders.slice().sort((a, b) => b.orderTimestamp - a.orderTimestamp).slice(0, 8)
+  const slotStats = getSlotDistribution(filteredOrders)
+  const cancelledOrders = filteredOrders.filter((order) => isCancelledStatus(order.status))
+  const topReason = [...cancelledOrders.reduce((groups, order) => {
+    if (order.cancelReason) groups.set(order.cancelReason, (groups.get(order.cancelReason) ?? 0) + 1)
+    return groups
+  }, new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1])[0]
 
   return (
-    <section className="overview-page" aria-labelledby="overview-title">
-      <div className="overview-heading">
-        <div>
-          <div className="heading-kicker"><CalendarDays aria-hidden="true" /> SUIVI DES COMMANDES <span className="kicker-divider" /> BACKOFFICE EN DIRECT</div>
-          <h1 id="overview-title">Vue d’ensemble <span className="heading-period">/ Activité du jour</span></h1>
-          <p>Le fil chronologique des commandes et les montants par magasin.</p>
+    <section className="overview-page ops-overview-page" aria-labelledby="overview-title">
+      <div className="overview-heading"><div><div className="heading-kicker"><Clock3 aria-hidden="true" /> SUIVI DES COMMANDES <span className="kicker-divider" /> {data?.mode === "demo" ? "DÉMONSTRATION" : "BACKOFFICE"}</div><h1 id="overview-title">Vue d’ensemble <span className="heading-period">/ {data ? displayDate(data.selectedDay) : "Activité du jour"}</span></h1><p>Activité opérationnelle, charge des créneaux et commandes récentes.</p></div>{data && <div className="ops-live-status"><span className="live-dot" />Actualisé à {new Intl.DateTimeFormat("fr-MA", { hour: "2-digit", minute: "2-digit" }).format(new Date(data.generatedAt))}</div>}</div>
+      {error && <div className="overview-error" role="alert">{error.message}</div>}
+      {capacityError && <div className="overview-error" role="status">Les capacités configurées ne sont pas disponibles.</div>}
+      {isLoading && !data && <div className="overview-loading" role="status">Chargement des commandes…</div>}
+      {data && viewData && <>
+        <OverviewPriorityPanels data={viewData} capacityStores={filteredCapacity} />
+        <div className="ops-overview-grid ops-charts-row">
+          <OrdersByHourChart orders={filteredOrders} />
+          <section className="ops-panel ops-cancel-panel" aria-labelledby="ops-cancel-title"><div className="ops-panel-heading"><div><h2 id="ops-cancel-title">Annulations & retards</h2><p>Indicateurs issus des données disponibles</p></div></div><div className="ops-cancel-cards"><article><small>COMMANDES ANNULÉES</small><strong>{cancelledOrders.length}</strong><span>{topReason ? `Motif fréquent : ${topReason[0]}` : "Aucun motif fourni par la source"}</span></article><article><small>RISQUES DE RETARD</small><strong>{data.alerts.filter((alert) => alert.title.toLocaleLowerCase("fr").includes("retard")).length}</strong><span>Détection selon la fin de créneau et l’état remontés</span></article></div></section>
         </div>
-        <div className="overview-actions">
-          {data?.availableDays.length ? <label className="overview-day-picker"><span className="sr-only">Choisir une journée</span><CalendarDays aria-hidden="true" /><select aria-label="Choisir une journée" value={activeDay} onChange={(event) => setSelectedDay(event.target.value)}>{data.availableDays.map((day) => <option key={day} value={day}>{displayDate(day)}</option>)}</select></label> : null}
-          <a className="overview-export" href={activeDay ? `/api/overview/export?date=${encodeURIComponent(activeDay)}` : undefined} aria-disabled={!activeDay || isLoading || Boolean(error)}><ArrowDownToLine aria-hidden="true" /> Exporter CSV</a>
-          <button className="overview-refresh" type="button" aria-label="Actualiser les commandes" onClick={() => void mutate()}><RotateCw aria-hidden="true" /></button>
+        <div className="ops-overview-grid ops-latest-grid">
+          <section className="ops-panel ops-latest-orders" aria-labelledby="ops-latest-title"><div className="ops-panel-heading"><div><h2 id="ops-latest-title">Dernières commandes</h2><p>Les huit commandes les plus récentes de la date sélectionnée</p></div><span className="ops-count">{filteredOrders.length}</span></div><div className="ops-order-list">{latestOrders.map((order) => <button className="ops-order-row" type="button" key={order.orderNumber} onClick={() => setSelectedOrder(order)}><span className="ops-order-time"><Clock3 aria-hidden="true" />{new Intl.DateTimeFormat("fr-MA", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Casablanca" }).format(new Date(order.orderTimestamp))}</span><span className="ops-order-main"><strong>#{order.orderNumber || "—"}</strong><small>{order.store} · {order.productCount} article{order.productCount === 1 ? "" : "s"}</small></span><span className="ops-order-status">{getStatusLabel(order.status)}</span><strong className="ops-order-total">{money(order.totalPaid || (isCancelledStatus(order.status) ? 0 : order.initialAmount))}</strong><ArrowUpRight aria-hidden="true" /></button>)}{!latestOrders.length && <div className="ops-empty"><PackageSearch aria-hidden="true" />{normalizedQuery ? "Aucune commande ne correspond aux filtres." : "Aucune commande enregistrée ce jour-là."}</div>}</div><p className="ops-panel-footnote">Détails accessibles dans le panneau latéral. Les informations absentes de Redash ne sont pas reconstituées.</p></section>
+          <section className="ops-panel ops-cancel-panel" aria-labelledby="ops-slot-summary-title"><div className="ops-panel-heading"><div><h2 id="ops-slot-summary-title">Volumes par créneau</h2><p>Nombre de commandes dans chaque plage</p></div></div><div className="ops-slot-list">{slotStats.map((slot) => <div className="ops-slot-row" key={slot.label}><span>{slot.label}</span><div className="ops-slot-track" role="img" aria-label={`${slot.label} : ${slot.count} commandes`}><span style={{ width: `${filteredOrders.length ? Math.max(slot.count ? 3 : 0, slot.count / filteredOrders.length * 100) : 0}%` }} /></div><strong>{slot.count}</strong></div>)}</div><p className="ops-panel-footnote">Les six plages horaires sont issues de la configuration métier.</p></section>
         </div>
-      </div>
-
-      {error ? <div className="overview-error" role="alert">{error.message}</div> : null}
-      {isLoading && !data ? <div className="overview-loading" role="status">Chargement des commandes depuis Redash…</div> : null}
-      {data ? <>
-        <div className="overview-live-line"><span className="live-dot" /> Source Redash · Actualisé à {new Intl.DateTimeFormat("fr-MA", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(data.generatedAt))}</div>
-        <OverviewPriorityPanels data={data} capacityStores={capacityData?.stores ?? []} />
-
-        <div className="overview-insights-grid" aria-label="Indicateurs opérationnels complémentaires">
-          <section className="overview-panel insight-panel" aria-labelledby="slot-insights-title">
-            <div className="overview-panel-heading"><div><h2 id="slot-insights-title">Créneaux les plus chargés</h2><p>Répartition des commandes de la journée</p></div><span className="count-badge">{slotStats.length} créneaux</span></div>
-            <div className="slot-insights-list">{slotStats.map(([label, count]) => <div className="slot-insight-row" key={label}><span>{label}</span><div className="store-total-track" role="img" aria-label={`${label}: ${count} commandes`}><span style={{ width: `${data.orders.length ? Math.max(3, count / data.orders.length * 100) : 0}%` }} /></div><strong>{count}</strong></div>)}{!slotStats.length && <div className="overview-empty">Aucun créneau renseigné.</div>}</div>
-          </section>
-          <section className="overview-panel insight-panel" aria-labelledby="watch-title">
-            <div className="overview-panel-heading"><div><h2 id="watch-title">Repères rapides</h2><p>Les points d’attention du jour</p></div></div>
-            <div className="watch-insight-list">
-              <article><span className="watch-insight-label">Magasin le plus actif</span><strong>{busiestStore?.name ?? "—"}</strong><small>{busiestStore ? `${busiestStore.orders} commandes · ${busiestStore.cancelled} annulées` : "Aucune commande"}</small></article>
-              <article><span className="watch-insight-label">Motif d’annulation fréquent</span><strong>{topCancellationReason?.[0] ?? "Aucun motif renseigné"}</strong><small>{topCancellationReason ? `${topCancellationReason[1]} commande${topCancellationReason[1] === 1 ? "" : "s"}` : `${data.cancelledOrders} annulation${data.cancelledOrders === 1 ? "" : "s"} au total`}</small></article>
-            </div>
-          </section>
-        </div>
-
-        <div className="overview-layout">
-          <section className="overview-panel overview-timeline" aria-labelledby="timeline-title">
-            <div className="overview-panel-heading"><div><div className="panel-title-line"><h2 id="timeline-title">{normalizedQuery ? "Résultats de recherche" : "Déroulé de la journée"}</h2><span className="count-badge">{filteredOrders.length}</span></div><p>Classées de la première à la dernière commande</p></div><span className="overview-day-caption">{displayDate(data.selectedDay)}</span></div>
-            <div className="timeline-list" aria-live="polite">
-              {filteredOrders.map((order, index) => {
-                const cancelled = statusLabel(order.status) === "Annulée"
-                const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(order.orderTimestamp))
-                return <article className="timeline-order" key={`${order.orderNumber}-${index}`}>
-                  <div className="timeline-time"><Clock3 aria-hidden="true" /><time dateTime={new Date(order.orderTimestamp).toISOString()}>{time}</time></div>
-                  <span className={`timeline-marker ${cancelled ? "timeline-marker-cancelled" : ""}`} aria-hidden="true" />
-                  <div className="timeline-order-main">
-                    <div className="timeline-order-top"><strong>#{order.orderNumber || "—"}</strong><span className={`timeline-status ${cancelled ? "timeline-status-cancelled" : ""}`}>{statusLabel(order.status)}</span></div>
-                    <div className="timeline-order-meta"><strong>{order.store}</strong><span>{order.productCount} article{order.productCount === 1 ? "" : "s"}{order.deliveryType ? ` · ${order.deliveryType}` : ""}</span>{order.deliveryDay && <span>Livraison {order.deliveryDay}{order.deliveryStart ? ` · ${order.deliveryStart.slice(0, 5)}${order.deliveryEnd ? `–${order.deliveryEnd.slice(0, 5)}` : ""}` : ""}</span>}</div>
-                    {cancelled && order.cancelReason && <p className="timeline-cancel-reason">Motif : {order.cancelReason}</p>}
-                  </div>
-                  <strong className="timeline-amount">{money(order.totalPaid || (cancelled ? 0 : order.initialAmount))}</strong>
-                </article>
-              })}
-              {!filteredOrders.length && <div className="overview-empty">{normalizedQuery ? "Aucune commande ne correspond à votre recherche." : "Aucune commande enregistrée ce jour-là."}</div>}
-            </div>
-          </section>
-
-          <aside className="overview-panel overview-stores" aria-labelledby="store-totals-title">
-            <div className="overview-panel-heading"><div><h2 id="store-totals-title">Résultats par magasin</h2><p>Montant encaissé et activité</p></div></div>
-            <div className="store-totals-list">
-              {data.stores.map((store) => <article className="store-total-row" key={store.name}><div className="store-total-heading"><strong>{store.name}</strong><span>{money(store.collected)}</span></div><div className="store-total-subline"><span>{store.orders} commande{store.orders === 1 ? "" : "s"}</span><span>{store.cancelled} annulation{store.cancelled === 1 ? "" : "s"}</span></div><div className="store-total-track" aria-label={`${store.name} : ${store.orders} commandes`}><span style={{ width: `${data.totalOrders ? Math.max(2, store.orders / data.totalOrders * 100) : 0}%` }} /></div></article>)}
-              {!data.stores.length && <div className="overview-empty">Aucun magasin pour cette journée.</div>}
-            </div>
-            <div className="store-totals-footer"><span>Total initial</span><strong>{money(data.initialAmount)}</strong></div>
-          </aside>
-        </div>
-      </> : null}
+      </>}
+      <OrderDetailDrawer order={selectedOrder} onClose={() => setSelectedOrder(null)} />
     </section>
   )
 }
