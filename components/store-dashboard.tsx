@@ -302,7 +302,7 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
           <div className="feature-content">
             {activeTab === "zones" && <ZoneChecker mapsBrowserKey={mapsBrowserKey} demoMode={demoMode} />}
             {activeTab === "orders" && <OrdersScreen mapsBrowserKey={mapsBrowserKey} />}
-            {activeTab === "promos" && <PromotionsScreen />}
+            {activeTab === "promos" && <PromotionsScreen mapsBrowserKey={mapsBrowserKey} />}
             {activeTab === "capacity" && <CapacityScreen />}
             {activeTab === "settings" && <SettingsScreen demoMode={demoMode} />}
           </div>

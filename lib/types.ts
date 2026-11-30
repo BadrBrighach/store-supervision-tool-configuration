@@ -90,6 +90,7 @@ export type PromotionOrder = Omit<Pick<OpsOrder, "orderNumber" | "customerId" | 
 export type FraudTaggedOrder = { orderNumber: string; customerId: string; store: string; status: string; orderDate: string }
 export type PromotionAnalysisResponse = {
   mode: "demo" | "live"
+  groups: import("@/lib/promo/types").PromoGroup[]
   promoCode: string
   promoOrderCount: number
   implicatedAccounts: number

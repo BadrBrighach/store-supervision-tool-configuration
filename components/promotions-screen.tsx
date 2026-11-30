@@ -1,9 +1,11 @@
 "use client"
 
+import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { AlertTriangle, BadgePercent, MapPin, RefreshCw } from "lucide-react"
-import { distanceKm } from "@/lib/ops-domain"
-import type { PromotionAnalysisResponse } from "@/lib/types"
+import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps"
+import { AlertTriangle, BadgePercent, Copy, MapPin, RefreshCw, Users } from "lucide-react"
+import type { PromoGroup, PromoOrder, PromoRiskLevel } from "@/lib/promo/types"
+import type { Coordinates, PromotionAnalysisResponse } from "@/lib/types"
 
 const fetcher = async (url: string) => {
   const response = await fetch(url)
@@ -12,53 +14,112 @@ const fetcher = async (url: string) => {
   return payload as PromotionAnalysisResponse
 }
 
-export function PromotionsScreen() {
+const riskLabels: Record<PromoRiskLevel, string> = { high: "Risque élevé", medium: "À examiner", low: "Signal faible" }
+
+function groupCenter(orders: PromoOrder[]): Coordinates | null {
+  const points = orders.flatMap((order) => order.coordinates ? [order.coordinates] : [])
+  if (!points.length) return null
+  return points.reduce((center, point) => ({ lat: center.lat + point.lat / points.length, lng: center.lng + point.lng / points.length }), { lat: 0, lng: 0 })
+}
+
+function PromoGroupMap({ apiKey, group }: { apiKey: string; group: PromoGroup }) {
+  const center = groupCenter(group.orders)
+  if (!center) return <p className="promo-no-map"><MapPin aria-hidden="true" /> Aucune coordonnée GPS disponible pour ce groupe.</p>
+
+  return (
+    <div className="promo-map-frame" role="img" aria-label={`Carte des ${group.orders.filter((order) => order.coordinates).length} commandes géolocalisées du groupe`}>
+      <APIProvider apiKey={apiKey}>
+        <Map center={center} defaultZoom={14} mapId="DEMO_MAP_ID" gestureHandling="cooperative" clickableIcons={false}>
+          {group.orders.map((order) => order.coordinates ? <AdvancedMarker key={`${order.orderNumber}-${order.customerId}`} position={order.coordinates} title={`${order.orderNumber} · Client ${order.customerId}`}><span className="map-client-marker"><MapPin aria-hidden="true" /></span></AdvancedMarker> : null)}
+        </Map>
+      </APIProvider>
+    </div>
+  )
+}
+
+function groupMatchesQuery(group: PromoGroup, query: string) {
+  if (!query) return true
+  const searchable = [group.key, ...group.customerIds, ...group.orders.flatMap((order) => [order.orderNumber, order.customerId, order.customerName, order.phone, order.email, order.promoCode])].join(" ").toLocaleLowerCase("fr")
+  return searchable.includes(query.toLocaleLowerCase("fr"))
+}
+
+export function PromotionsScreen({ mapsBrowserKey }: { mapsBrowserKey: string }) {
   const { data, error, isLoading, mutate } = useSWR("/api/promotions", fetcher)
-  const isDemo = data?.mode === "demo"
-  const taggedOrders = data?.fraudTaggedOrders ?? []
-  const nearbyClusters = data?.nearbyClusters ?? []
+  const [query, setQuery] = useState("")
+  const [risk, setRisk] = useState("all")
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
+  const [selectedKey, setSelectedKey] = useState("")
+  const [copied, setCopied] = useState(false)
+  const allGroups = data?.groups ?? []
+  const filteredGroups = useMemo(() => allGroups.filter((group) => {
+    const groupDates = group.orders.map((order) => order.orderDate).filter(Boolean)
+    const inDateRange = groupDates.some((date) => (!fromDate || date >= fromDate) && (!toDate || date <= toDate))
+    return (risk === "all" || risk === group.riskLevel) && groupMatchesQuery(group, query.trim()) && (!fromDate && !toDate || inDateRange)
+  }), [allGroups, fromDate, query, risk, toDate])
+  const selectedGroup = filteredGroups.find((group) => group.key === selectedKey) ?? filteredGroups[0]
+  const highRiskCount = filteredGroups.filter((group) => group.riskLevel === "high").length
+  const accountCount = new Set(filteredGroups.flatMap((group) => group.customerIds)).size
+  const estimatedDiscount = filteredGroups.reduce((sum, group) => sum + group.orders.reduce((orderSum, order) => orderSum + (order.estimatedDiscount ?? 0), 0), 0)
+
+  async function copyReferences(group: PromoGroup) {
+    const references = [`Groupe ${group.key}`, ...group.customerIds.map((id) => `Client ${id}`), ...group.orders.map((order) => `Commande ${order.orderNumber}`)].join("\n")
+    try {
+      await navigator.clipboard.writeText(references)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   return (
     <section className="feature-page" aria-labelledby="promos-title">
       <div className="feature-heading">
-        <div><span className="eyebrow">CONTRÔLE DES OFFRES</span><h1 id="promos-title">Chasseurs de promo</h1><p>Repérez les commandes proches et contrôlez les marqueurs issus de Redash.</p></div>
-        <button className="feature-secondary" type="button" onClick={() => void mutate()} disabled={isLoading}><RefreshCw /> Actualiser</button>
+        <div><span className="eyebrow">CONTRÔLE DES OFFRES</span><h1 id="promos-title">Chasseurs de promo</h1><p>Analysez les groupes signalés, leurs commandes et les éléments de rapprochement.</p></div>
+        <div className="promo-detail-actions"><button className="feature-secondary" type="button" onClick={() => void mutate()} disabled={isLoading}><RefreshCw aria-hidden="true" /> Actualiser</button>{data?.mode === "demo" && <span className="data-badge data-badge-demo"><i /> Démonstration</span>}</div>
       </div>
       {error && <div className="feature-alert" role="alert">{error.message}</div>}
-      <div className="promo-summary-grid">
-        <article className="feature-card promo-summary"><span className="feature-icon feature-icon-amber"><BadgePercent /></span><small>OFFRE 1ÈRE COMMANDE</small><strong className="promo-summary-code">{data?.firstOrderPromoAvailable ? data.promoCode : "Non vérifiable"}</strong><span>{data?.firstOrderPromoAvailable ? "Code présent dans la source" : "Code promo absent de Redash"}</span></article>
-        <article className="feature-card promo-summary"><span className="feature-icon feature-icon-green"><MapPin /></span><small>COMMANDES AVEC GPS</small><strong>{isLoading ? "…" : data?.nearbyOrderCount ?? 0}</strong><span>Commandes non annulées avec coordonnées</span></article>
+      <div className="promo-analysis-metrics" aria-label="Indicateurs des résultats filtrés">
+        <article className="feature-card promo-metric"><span className="feature-icon feature-icon-amber"><AlertTriangle aria-hidden="true" /></span><div><small>GROUPES SIGNALÉS</small><strong>{isLoading ? "…" : filteredGroups.length}</strong><span>Groupes correspondant aux filtres</span></div></article>
+        <article className="feature-card promo-metric"><span className="feature-icon feature-icon-red"><BadgePercent aria-hidden="true" /></span><div><small>RISQUE ÉLEVÉ</small><strong>{isLoading ? "…" : highRiskCount}</strong><span>À traiter en priorité</span></div></article>
+        <article className="feature-card promo-metric"><span className="feature-icon feature-icon-blue"><Users aria-hidden="true" /></span><div><small>COMPTES CONCERNÉS</small><strong>{isLoading ? "…" : accountCount}</strong><span>Dans les groupes affichés · remise estimée {estimatedDiscount.toLocaleString("fr-MA", { style: "currency", currency: "MAD" })}</span></div></article>
       </div>
-      <div className="review-note"><AlertTriangle /><p>{data?.firstOrderPromoAvailable ? "Les commandes proches sont regroupées à partir des coordonnées GPS. Un code promo est compté uniquement s’il apparaît dans Redash." : "Le code promo n’est pas disponible dans Redash. Le rapprochement géographique reste utile, mais ne permet pas de confirmer une réutilisation d’offre."}</p></div>
-
-      <div className="feature-result-header"><div><span className="eyebrow">ANALYSE GÉOGRAPHIQUE</span><h2>Commandes dans le même secteur</h2></div>{isDemo && <span className="data-badge data-badge-demo"><i /> Données de démonstration</span>}</div>
-      {nearbyClusters.map((cluster, index) => (
-        <article className="feature-card nearby-cluster" key={`${cluster.center.lat}-${cluster.center.lng}-${index}`}>
-          <div className="nearby-cluster-heading">
-            <span className="promo-cluster-icon"><MapPin aria-hidden="true" /></span>
-            <div><span className="eyebrow">GROUPE {index + 1} · {cluster.radiusMeters} M</span><h3>{cluster.customerCount} comptes · {cluster.orders.length} commandes</h3><p>Autour de {cluster.center.lat.toFixed(5)}, {cluster.center.lng.toFixed(5)}</p></div>
-            <a href={`https://www.google.com/maps/search/?api=1&query=${cluster.center.lat},${cluster.center.lng}`} target="_blank" rel="noreferrer">Voir le point <MapPin aria-hidden="true" /></a>
-          </div>
-          <div className="nearby-order-list">{cluster.orders.map((order) => (
-            <div className="nearby-order-row" key={order.orderNumber}>
-              <div><strong>{order.orderNumber || "Numéro non renseigné"}</strong><small>{order.orderDate} · {order.store} · {order.status}</small></div>
-              <span>{order.customerId ? `Client ${order.customerId}` : "Client non renseigné"}</span>
-              <small>{(distanceKm(cluster.center, order.coordinates) * 1000).toFixed(0)} m</small>
-            </div>
-          ))}</div>
-        </article>
-      ))}
-      {!isLoading && !nearbyClusters.length && <div className="feature-card empty-state"><MapPin /><strong>Aucun rapprochement GPS multi-comptes</strong><p>{data?.nearbyOrderCount ? `Aucune paire de comptes distincts dans un rayon de ${data.nearbyRadiusMeters} m.` : "Aucune coordonnée GPS exploitable dans les commandes Redash."}</p></div>}
-
-      <div className="feature-result-header"><div><span className="eyebrow">SIGNAL EXPLICITE REDASH</span><h2>Commandes marquées « Fraudeur »</h2></div></div>
-      {!isLoading && taggedOrders.length > 0 && taggedOrders.map((order) => (
-        <article className="feature-card fraud-order-row" key={`${order.orderNumber}-${order.orderDate}`}>
-          <span className="fraud-order-icon"><AlertTriangle aria-hidden="true" /></span>
-          <div><span className="eyebrow">COMMANDE · {order.orderDate}</span><strong>{order.orderNumber || "Numéro non renseigné"}</strong><small>{order.customerId ? `Client ${order.customerId} · ` : ""}{order.store} · {order.status}</small></div>
-        </article>
-      ))}
-      {!isLoading && !taggedOrders.length && <div className="feature-card empty-state"><BadgePercent /><strong>Aucun marqueur « Fraudeur » dans les résultats</strong><p>La source est chargée, mais aucune commande n’est explicitement marquée pour examen.</p></div>}
-      {!isDemo && <p className="feature-footnote">Les rapprochements sont calculés à vol d’oiseau autour d’un point de référence (500 m), sans géocodage d’adresse. Les commandes annulées ou sans coordonnées sont exclues.</p>}
+      <div className="feature-card promo-filters" role="search" aria-label="Filtres de l’analyse promotionnelle">
+        <label className="promo-filter"><span>Recherche</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Commande, client, téléphone, e-mail…" aria-label="Rechercher une commande ou un compte" /></label>
+        <label className="promo-filter"><span>Niveau de risque</span><select value={risk} onChange={(event) => setRisk(event.target.value)} aria-label="Filtrer par niveau de risque"><option value="all">Tous les niveaux</option><option value="high">Risque élevé</option><option value="medium">À examiner</option><option value="low">Signal faible</option></select></label>
+        <label className="promo-filter"><span>Du</span><input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} aria-label="Date de début" /></label>
+        <label className="promo-filter"><span>Au</span><input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} aria-label="Date de fin" /></label>
+      </div>
+      <div className="promo-review-layout">
+        <section className="promo-group-list" aria-labelledby="promo-group-list-title">
+          <div className="promo-group-list-heading"><h2 id="promo-group-list-title">Groupes à examiner</h2><span>{filteredGroups.length} résultat{filteredGroups.length === 1 ? "" : "s"}</span></div>
+          {isLoading && <div className="feature-card empty-state"><strong>Chargement des signaux Redash…</strong></div>}
+          {!isLoading && filteredGroups.map((group) => (
+            <button className="promo-group-choice" key={group.key} type="button" aria-pressed={selectedGroup?.key === group.key} onClick={() => { setSelectedKey(group.key); setCopied(false) }}>
+              <span className="promo-cluster-icon"><Users aria-hidden="true" /></span>
+              <span className="promo-group-choice-copy"><span className="promo-group-choice-top"><strong>{group.customerCount} comptes · {group.orders.length} commandes</strong><span className={`promo-risk promo-risk-${group.riskLevel}`}>{riskLabels[group.riskLevel]}</span></span><p>{group.signals.slice(0, 2).map((signal) => signal.label).join(" · ") || "Plusieurs comptes rapprochés"}</p><small>Score {group.riskScore}/100 · {group.orders[0]?.orderDate || "Date non renseignée"}</small></span>
+            </button>
+          ))}
+          {!isLoading && filteredGroups.length === 0 && <div className="feature-card empty-state promo-empty-results"><MapPin aria-hidden="true" /><strong>{allGroups.length ? "Aucun résultat pour ces filtres" : "Aucun groupe signalé"}</strong><p>{allGroups.length ? "Modifiez la recherche, le niveau de risque ou la période." : "Les groupes apparaîtront lorsque les signaux des commandes Redash se recoupent."}</p></div>}
+        </section>
+        {selectedGroup ? (
+          <article className="feature-card promo-detail" aria-labelledby="promo-detail-title">
+            <div className="promo-detail-heading"><div><span className="eyebrow">DOSSIER · {selectedGroup.key}</span><h2 id="promo-detail-title">{selectedGroup.customerCount} comptes rapprochés</h2><p>{selectedGroup.orders.length} commandes · score {selectedGroup.riskScore}/100 · le score est un signal, pas une conclusion</p></div><span className={`promo-risk promo-risk-${selectedGroup.riskLevel}`}>{riskLabels[selectedGroup.riskLevel]}</span></div>
+            <div className="promo-detail-actions" aria-label="Actions du dossier"><button type="button" onClick={() => void copyReferences(selectedGroup)}><Copy aria-hidden="true" /> {copied ? "Références copiées" : "Copier les références"}</button>{(() => { const center = groupCenter(selectedGroup.orders); return center ? <a href={`https://www.google.com/maps/search/?api=1&query=${center.lat},${center.lng}`} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" /> Ouvrir le point GPS</a> : null })()}</div>
+            <div className="promo-signals" aria-label="Signaux détectés">{selectedGroup.signals.map((signal) => <span className="promo-signal" key={signal.id}>{signal.label} · {signal.points} pts</span>)}</div>
+            <div className="promo-orders-detail" aria-label="Commandes du groupe">{selectedGroup.orders.map((order) => (
+              <div className="promo-order-detail" key={`${order.orderNumber}-${order.customerId}`}>
+                <div className="promo-order-heading"><strong>{order.orderNumber || "Commande sans numéro"}</strong><span>{order.orderDate || "Date inconnue"}</span></div>
+                <p>{order.customerName || "Nom non renseigné"} · Client {order.customerId || "non renseigné"}{order.phone ? ` · ${order.phone}` : ""}{order.email ? ` · ${order.email}` : ""}</p>
+                <p>{order.promoCode ? `Code ${order.promoCode}` : "Code promo non renseigné"}{order.totalPaid !== undefined ? ` · Total ${order.totalPaid.toLocaleString("fr-MA", { style: "currency", currency: "MAD" })}` : ""}{order.estimatedDiscount ? ` · Remise estimée ${order.estimatedDiscount.toLocaleString("fr-MA", { style: "currency", currency: "MAD" })}` : ""}</p>
+              </div>
+            ))}</div>
+            {mapsBrowserKey && selectedGroup.orders.some((order) => order.coordinates) && <PromoGroupMap apiKey={mapsBrowserKey} group={selectedGroup} />}
+          </article>
+        ) : <div className="feature-card empty-state promo-detail"><AlertTriangle aria-hidden="true" /><strong>Sélectionnez un groupe</strong><p>Choisissez un résultat pour consulter les signaux et les commandes associées.</p></div>}
+      </div>
+      <div className="review-note promo-footnote"><AlertTriangle aria-hidden="true" /><p>Les niveaux de risque sont calculés à partir des champs Redash disponibles. Ils orientent la revue humaine et ne doivent pas être interprétés comme une confirmation de fraude. Les décisions et l’historique seront ajoutés dans l’étape suivante.</p></div>
+      {data?.missingPromoFields?.length ? <p className="feature-footnote">Champs non disponibles dans Redash : {data.missingPromoFields.join(", ")}.</p> : null}
     </section>
   )
 }
