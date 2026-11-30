@@ -63,6 +63,14 @@ function formatDashboardDate(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
+function isValidDashboardDate(value: string) {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return false
+  const [, year, month, day] = match.map(Number)
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+}
+
 function writeQueryParam(key: string, value: string) {
   const params = new URLSearchParams(window.location.search)
   if (value) params.set(key, value)
@@ -127,7 +135,10 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
     const requestedTab = params.get("view")
     if (dashboardTabs.some((tab) => tab.id === requestedTab)) setDashboardTab(requestedTab as DashboardTab)
     const moroccoToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
-    setSelectedDate(params.get("date") ?? moroccoToday)
+    const requestedDate = params.get("date") ?? ""
+    const resolvedDate = isValidDashboardDate(requestedDate) && requestedDate <= moroccoToday ? requestedDate : moroccoToday
+    setSelectedDate(resolvedDate)
+    if (requestedDate && requestedDate !== resolvedDate) writeQueryParam("date", resolvedDate)
     setSearchQuery(params.get("q") ?? "")
     setFilters({ format: params.get("format") ?? "", city: params.get("city") ?? "", status: params.get("storeStatus") ?? "" })
     const interval = Number(params.get("refresh"))
@@ -257,8 +268,8 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
             <section className="dashboard-global-controls" aria-label="Filtres globaux et actions">
               <div className="dashboard-heading-row"><h1>Suivi des commandes <span>· Vue d’ensemble · {formatDashboardDate(activeDate)}</span></h1><details className="dashboard-quality"><summary><i aria-hidden="true" />Qualité des données</summary><div className="dashboard-quality-popover"><strong>Sources à compléter</strong><ul><li>Format des magasins : source non connectée</li>{storesError && <li>Villes : données indisponibles</li>}</ul></div></details></div>
               <div className="dashboard-filter-row">
-                <label className="dashboard-control dashboard-date-control"><CalendarDays aria-hidden="true" /><span className="sr-only">Date d’activité</span><span className="dashboard-date-value" aria-hidden="true">{formatDashboardDate(activeDate)}</span><input className="dashboard-date-input" type="date" value={activeDate} onChange={(event) => selectDate(event.target.value)} aria-label="Date d’activité" /></label>
-                <label className="dashboard-control" title="Bientôt disponible"><span className="sr-only">Filtrer par format</span><select disabled value={filters.format} onChange={(event) => selectFilter("format", event.target.value)} aria-label="Filtrer par format — bientôt disponible" title="Bientôt disponible"><option value="">Tous les formats</option><option value="Hyper">Hyper</option><option value="Market">Market</option><option value="Express">Express</option><option value="Gourmet">Gourmet</option></select></label>
+                <label className="dashboard-control dashboard-date-control"><CalendarDays aria-hidden="true" /><span className="sr-only">Date d’activité</span><input className="dashboard-date-input" type="date" value={activeDate} max={new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())} onChange={(event) => { if (isValidDashboardDate(event.target.value)) selectDate(event.target.value) }} aria-label="Date d’activité" /></label>
+                <label className="dashboard-control" title="Classement indicatif à confirmer avec le référentiel magasins"><span className="sr-only">Filtrer par format</span><select value={filters.format} onChange={(event) => selectFilter("format", event.target.value)} aria-label="Filtrer par format"><option value="">Tous les formats*</option><option value="Hyper">Hyper*</option><option value="Market">Market*</option><option value="Express">Express*</option><option value="Gourmet">Gourmet*</option></select></label>
                 <label className="dashboard-control" title={storesError ? "Bientôt disponible" : undefined}><span className="sr-only">Filtrer par ville</span><select disabled={Boolean(storesError)} value={filters.city} onChange={(event) => selectFilter("city", event.target.value)} aria-label={storesError ? "Filtrer par ville — bientôt disponible" : "Filtrer par ville"} title={storesError ? "Bientôt disponible" : undefined}><option value="">Toutes les villes</option>{[...new Set(storeListItems.map((store) => store.city))].sort((a, b) => a.localeCompare(b, "fr")).map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
                 <label className="dashboard-control"><span className="sr-only">Filtrer par état du magasin</span><select value={filters.status} onChange={(event) => selectFilter("status", event.target.value)} aria-label="Filtrer par état du magasin"><option value="">Tous les états</option><option value="open">Ouvert</option><option value="temp_closed">Fermeture temporaire</option><option value="closed">Fermé</option></select></label>
                 <div className="dashboard-export-actions"><a className="dashboard-action-button" href={activeDate ? `/api/overview/export?date=${encodeURIComponent(activeDate)}` : undefined} aria-disabled={!activeDate} aria-label="Exporter les commandes au format CSV"><Download aria-hidden="true" /><span>CSV</span></a><button className="dashboard-action-button" type="button" onClick={() => window.print()} aria-label="Imprimer ou enregistrer en PDF"><FileText aria-hidden="true" /><span>PDF</span></button><button className="dashboard-action-button dashboard-theme-button" type="button" onClick={toggleTheme} aria-label={`Activer le thème ${theme === "dark" ? "clair" : "sombre"}`}>{theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}<span>{theme === "dark" ? "Clair" : "Sombre"}</span></button><button className="dashboard-action-button" type="button" onClick={() => setShowSaveView((open) => !open)}><BookmarkPlus aria-hidden="true" /><span>Enregistrer la vue</span></button></div>

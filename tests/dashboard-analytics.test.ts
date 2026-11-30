@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getCancellationRate, getMetricDelta, getOrderMetrics, getSlotDistribution, getStatusDistribution, getStoreRankings, type DashboardOrder } from "@/lib/dashboard-analytics"
+import { getCancellationRate, getMetricDelta, getOrderMetrics, getSlotDistribution, getStatusDistribution, getStoreRankings, isFastDeliveryStore, type DashboardOrder } from "@/lib/dashboard-analytics"
 
 const order = (overrides: Partial<DashboardOrder> = {}): DashboardOrder => ({
   orderDate: "2026-11-29", orderTimestamp: Date.UTC(2026, 10, 29, 11), orderNumber: "A", customerId: "client-1", store: "Agadir", status: "En préparation", initialAmount: 100, totalPaid: 80,
@@ -7,6 +7,12 @@ const order = (overrides: Partial<DashboardOrder> = {}): DashboardOrder => ({
 })
 
 describe("dashboard analytics", () => {
+  it("limits delivery-delay alerts to fast store formats", () => {
+    expect(isFastDeliveryStore("Sidi Maarouf")).toBe(false)
+    expect(isFastDeliveryStore("El Mazar")).toBe(true)
+    expect(isFastDeliveryStore("Gourmet Zaers")).toBe(true)
+  })
+
   it("groups supported statuses and cancellation labels", () => {
     const result = getStatusDistribution([order(), order({ orderNumber: "B", status: "Annulée" }), order({ orderNumber: "C", status: "Prête au retrait" })])
     expect(result).toEqual([{ label: "Préparation", count: 1 }, { label: "Prête", count: 1 }, { label: "Annulée", count: 1 }])

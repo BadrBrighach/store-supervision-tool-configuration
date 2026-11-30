@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import { AlertTriangle, ShieldAlert } from "lucide-react"
 import { OrderDetailDrawer } from "@/components/order-detail-drawer"
-import { getIllustrativeStoreFormat, getStatusLabel, getStoreSummaries, type CapacityStore, type DashboardAlert, type DashboardFilters, type DashboardOrder, type DashboardSummary } from "@/lib/dashboard-analytics"
-import { normalizeStoreName } from "@/lib/ops-domain"
+import { getIllustrativeStoreFormat, getStatusLabel, getStoreSummaries, isFastDeliveryStore, type CapacityStore, type DashboardAlert, type DashboardFilters, type DashboardOrder, type DashboardSummary } from "@/lib/dashboard-analytics"
+import { normalizeStoreName, parseDeliveryDate } from "@/lib/ops-domain"
 import type { Store } from "@/lib/types"
 
 const fetcher = async <T,>(url: string): Promise<T> => { const response = await fetch(url); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Données indisponibles."); return payload as T }
@@ -30,16 +30,17 @@ export function AlertsScreen({ stores, selectedDate, filters, searchQuery, refre
     if (!data) return [] as Array<DashboardAlert & { source: string }>
     const now = Date.now()
     const derived: Array<DashboardAlert & { source: string }> = data.alerts.filter((alert) => !["aucune commande aujourd’hui", "commande en attente", "annulations élevées", "risque de retard"].some((label) => alert.title.toLocaleLowerCase("fr").includes(label))).map((alert) => ({ ...alert, source: "Redash" }))
-    const today = date === moroccoToday()
-    if (today) {
-      for (const order of data.orders) {
-        const status = getStatusLabel(order.status)
-        if (status === "Nouvelle" && now - order.orderTimestamp >= waitingMinutes * 60_000) derived.push({ kind: "danger", title: `Commande en attente depuis plus de ${waitingMinutes} min`, description: `${order.store} · ${status}`, orderNumber: order.orderNumber, source: "Seuil équipe" })
-        const end = order.deliveryEnd.match(/^(\d{1,2}):?(\d{2})?/)
-        if (end && ["Préparation", "En livraison", "Prête"].includes(status)) {
-          const endMinutes = Number(end[1]) * 60 + Number(end[2] ?? 0)
-          if (moroccoMinutes() > endMinutes + 15) derived.push({ kind: "warning", title: "Risque de retard de livraison", description: `${order.store} · créneau ${order.deliveryStart.slice(0, 5)}–${order.deliveryEnd.slice(0, 5)}`, orderNumber: order.orderNumber, source: "Horaires disponibles" })
-        }
+    const today = moroccoToday()
+    for (const order of data.orders) {
+      const status = getStatusLabel(order.status)
+      const deliveryDay = parseDeliveryDate(order.deliveryDay) ?? date
+      const isPastDeliveryDay = deliveryDay < today
+      if (status === "Nouvelle" && (isPastDeliveryDay || now - order.orderTimestamp >= waitingMinutes * 60_000)) derived.push({ kind: "danger", title: `Commande en attente depuis plus de ${waitingMinutes} min`, description: `${order.store} · ${status}${isPastDeliveryDay ? " · livraison en retard depuis la veille" : ""}`, orderNumber: order.orderNumber, source: "Seuil équipe" })
+      const end = order.deliveryEnd.match(/^(\d{1,2}):?(\d{2})?/)
+      if (isFastDeliveryStore(order.store) && end && ["Préparation", "En livraison", "Prête"].includes(status)) {
+        const endMinutes = Number(end[1]) * 60 + Number(end[2] ?? 0)
+        const deadlinePassed = isPastDeliveryDay || (deliveryDay === today && moroccoMinutes() > endMinutes + 15)
+        if (deadlinePassed) derived.push({ kind: "warning", title: "Risque de retard de livraison", description: `${order.store} · créneau ${order.deliveryStart.slice(0, 5)}–${order.deliveryEnd.slice(0, 5)}${isPastDeliveryDay ? " · en retard depuis la veille" : ""}`, orderNumber: order.orderNumber, source: "Horaires disponibles" })
       }
     }
     for (const store of getStoreSummaries(data.orders)) {

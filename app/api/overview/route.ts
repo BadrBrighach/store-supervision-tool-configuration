@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { getRedashOrders, isCancelledStatus } from "@/lib/backoffice/redash"
+import { isFastDeliveryStore } from "@/lib/dashboard-analytics"
 import { mockStores } from "@/lib/backoffice/mock"
 import { normalizeStoreName, parseDeliveryDate } from "@/lib/ops-domain"
 
@@ -109,19 +110,22 @@ export async function GET(request: Request) {
     const now = Date.now()
     const localMinutes = minutesInMorocco()
 
-    if (isToday) {
-      for (const order of activeOrders) {
-        const stage = stageFor(order.status)
-        if (stage === 0 && now - order.orderTimestamp > 15 * 60_000) {
-          alerts.push({ kind: "danger", title: "Commande en attente depuis plus de 15 min", description: `${order.store} · ${order.status}`, orderNumber: order.orderNumber })
-        }
-        const deliveryDay = parseDeliveryDate(order.deliveryDay)
-        const slotEnd = Number(order.deliveryEnd.slice(0, 2)) * 60 + Number(order.deliveryEnd.slice(3, 5))
-        if (deliveryDay === selectedDay && order.deliveryEnd && Number.isFinite(slotEnd) && localMinutes > slotEnd + 15 && stage >= 1 && stage < 4) {
-          alerts.push({ kind: "warning", title: "Risque de retard de livraison", description: `${order.store} · créneau ${slotLabel(order.deliveryStart, order.deliveryEnd)}`, orderNumber: order.orderNumber })
-        }
+    for (const order of activeOrders) {
+      const stage = stageFor(order.status)
+      const deliveryDay = parseDeliveryDate(order.deliveryDay) ?? selectedDay
+      const isPastDeliveryDay = deliveryDay < today
+      const waitingTooLong = now - order.orderTimestamp > 15 * 60_000
+      if (stage === 0 && (isPastDeliveryDay || waitingTooLong)) {
+        alerts.push({ kind: "danger", title: "Commande en attente depuis plus de 15 min", description: `${order.store} · ${order.status}${isPastDeliveryDay ? " · livraison en retard depuis la veille" : ""}`, orderNumber: order.orderNumber })
       }
+      const slotEnd = Number(order.deliveryEnd.slice(0, 2)) * 60 + Number(order.deliveryEnd.slice(3, 5))
+      const deliveryDeadlinePassed = isPastDeliveryDay || (deliveryDay === today && Number.isFinite(slotEnd) && localMinutes > slotEnd + 15)
+      if (isFastDeliveryStore(order.store) && deliveryDeadlinePassed && order.deliveryEnd && stage >= 1 && stage < 4) {
+        alerts.push({ kind: "warning", title: "Risque de retard de livraison", description: `${order.store} · créneau ${slotLabel(order.deliveryStart, order.deliveryEnd)}${isPastDeliveryDay ? " · en retard depuis la veille" : ""}`, orderNumber: order.orderNumber })
+      }
+    }
 
+    if (isToday) {
       for (const store of mockStores) {
         const storeOrders = orders.filter((order) => sameStore(order.store, store.name))
         if (!storeOrders.length) {

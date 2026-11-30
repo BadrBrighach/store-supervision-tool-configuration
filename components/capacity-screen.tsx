@@ -97,7 +97,7 @@ export function CapacityScreen() {
           </div>
           {!data?.usageAvailable && <p className="feature-message" role="status">Le nombre de commandes du jour n’est pas disponible depuis Redash.</p>}
           <div className="capacity-save-row">
-            <p>La source Redash ne fournit pas la capacité maximale. Renseignez-la ici ; elle sera enregistrée pour ce magasin.</p>
+            <p>Valeur initiale : 13 commandes par créneau. Ajustez-la selon la capacité réelle du magasin ; vos modifications seront enregistrées.</p>
             <button className="feature-primary" type="button" onClick={() => void saveCapacities()} disabled={capacitySaveState === "saving" || isLoading}><Save aria-hidden="true" />{capacitySaveState === "saving" ? "Enregistrement…" : "Enregistrer les capacités"}</button>
           </div>
           {capacitySaveState === "saved" && <p className="save-confirmation" role="status"><Check aria-hidden="true" /> Capacités enregistrées.</p>}

@@ -74,6 +74,10 @@ export function getIllustrativeStoreFormat(name: string): string {
   return formatsByStore.get(normalizeStoreName(name)) ?? "Non renseigné"
 }
 
+export function isFastDeliveryStore(name: string): boolean {
+  return ["Market", "Express", "Gourmet"].includes(getIllustrativeStoreFormat(name))
+}
+
 export function isCancelledStatus(status: string): boolean {
   const value = status.toLocaleLowerCase("fr")
   return value.includes("annul") || value.includes("cancel") || value === "canceled" || value === "cancelled"

@@ -56,11 +56,11 @@ export async function GET(request: Request) {
   const requestedDate = new URL(request.url).searchParams.get("date")
   const today = todayInMorocco()
   const latestPastDate = availableDates.filter((date) => date <= today).at(-1)
-  const selectedDate = requestedDate && availableDates.includes(requestedDate)
+  const selectedDate = requestedDate && parseDeliveryDate(requestedDate)
     ? requestedDate
     : availableDates.includes(today)
       ? today
-      : latestPastDate ?? availableDates[0] ?? null
+      : latestPastDate ?? availableDates[0] ?? today
   const dailyOrders = selectedDate
     ? datedOrders.filter((entry) => entry.deliveryDate === selectedDate).map((entry) => entry.order)
     : []
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     city: store.city,
     slots: SLOTS.map((label) => ({
       label,
-      capacity: capacityByKey.get(`${store.id}:${label}`) ?? 0,
+      capacity: capacityByKey.get(`${store.id}:${label}`) ?? 13,
       reservations: dailyOrders.filter((order) => sameStore(order.store, store.name) && slotLabelFromTimes(order.deliveryStart, order.deliveryEnd) === label).length,
     })),
   }))
