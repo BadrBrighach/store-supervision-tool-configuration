@@ -11,7 +11,7 @@ export function OrdersByHourChart({ orders }: { orders: DashboardOrder[] }) {
       <div className="hourly-chart" role="img" aria-label={buckets.map((bucket) => `${bucket.label}: ${bucket.count}`).join(", ")}>
         {buckets.map((bucket) => <div className="hourly-chart-column" key={bucket.hour} title={`${bucket.label} · ${bucket.count} commande${bucket.count === 1 ? "" : "s"}`}>
           <div className="hourly-chart-track"><span style={{ height: `${bucket.count ? Math.max(4, (bucket.count / maxCount) * 100) : 0}%` }} /></div>
-          {bucket.hour % 3 === 0 && <small>{String(bucket.hour).padStart(2, "0")}</small>}
+          <small className={bucket.hour % 3 === 0 ? "hourly-chart-label hourly-chart-label-quarter" : "hourly-chart-label"}>{String(bucket.hour).padStart(2, "0")}</small>
         </div>)}
       </div>
       {!orders.length && <p className="ops-empty-inline">Aucune commande enregistrée pour cette date.</p>}

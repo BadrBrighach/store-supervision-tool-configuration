@@ -57,6 +57,12 @@ const fetchStores = async (url: string): Promise<StoreListResponse> => {
   return payload as StoreListResponse
 }
 
+function formatDashboardDate(value: string) {
+  if (!value) return "Aujourd’hui"
+  const [year, month, day] = value.split("-").map(Number)
+  return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
 function writeQueryParam(key: string, value: string) {
   const params = new URLSearchParams(window.location.search)
   if (value) params.set(key, value)
@@ -103,7 +109,6 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
   const [refreshSeconds, setRefreshSeconds] = useState(30)
   const [refreshKey, setRefreshKey] = useState(0)
   const [overviewMeta, setOverviewMeta] = useState<OverviewMeta | null>(null)
-  const [now, setNow] = useState(0)
   const [openMenu, setOpenMenu] = useState<"notifications" | "profile" | null>(null)
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [savedViews, setSavedViews] = useState<SavedDashboardView[]>([])
@@ -115,7 +120,6 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
   const selectedDashboardLabel = dashboardTabs.find((tab) => tab.id === dashboardTab)?.label ?? "Vue d’ensemble"
   const storeListItems = storeList?.stores ?? []
   const closedStores = storeListItems.filter((store) => store.status === "closed" || store.status === "temp_closed")
-  const lastUpdatedSeconds = overviewMeta && now ? Math.max(0, Math.floor((now - Date.parse(overviewMeta.generatedAt)) / 1000)) : null
   const activeDate = selectedDate || overviewMeta?.date || ""
 
   useEffect(() => {
@@ -136,17 +140,11 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
     } catch {
       setSavedViews([])
     }
-    setNow(Date.now())
   }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle("dashboard-dark-mode", theme === "dark")
   }, [theme])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -165,7 +163,6 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
 
   const handleOverviewMeta = useCallback((date: string, generatedAt: string) => {
     setOverviewMeta((current) => current?.date === date && current.generatedAt === generatedAt ? current : { date, generatedAt })
-    setNow(Date.now())
   }, [])
 
   function selectDashboardTab(tab: DashboardTab) {
@@ -242,7 +239,7 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
       <Sidebar activeTab={activeTab} onTabChange={setActiveTab} demoMode={demoMode} />
       <main className="workspace" id="accueil">
         <header className="topbar">
-          <div className="breadcrumb"><span>Opérations</span><ChevronRight aria-hidden="true" /><strong>{navLabels[activeTab]}</strong>{activeTab === "dashboard" && <><ChevronRight aria-hidden="true" /><span>{selectedDashboardLabel}</span></>}</div>
+          <div className="breadcrumb">{activeTab === "dashboard" ? <strong>Opérations</strong> : <><span>Opérations</span><ChevronRight aria-hidden="true" /><strong>{navLabels[activeTab]}</strong></>}</div>
           <div className="topbar-actions">
             <label className="top-search"><Search aria-hidden="true" /><span className="sr-only">Rechercher une commande ou un magasin</span><input ref={searchRef} type="search" value={searchQuery} onChange={(event) => setGlobalSearch(event.target.value)} placeholder="Commande ou magasin" aria-label="Rechercher une commande ou un magasin" /><kbd>⌘ K</kbd></label>
             <div className="header-menu-wrap">
@@ -258,21 +255,18 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
         {activeTab === "dashboard" ? (
           <div className="dashboard-area">
             <section className="dashboard-global-controls" aria-label="Filtres globaux et actions">
+              <div className="dashboard-heading-row"><h1>Suivi des commandes <span>· Vue d’ensemble · {formatDashboardDate(activeDate)}</span></h1><details className="dashboard-quality"><summary><i aria-hidden="true" />Qualité des données</summary><div className="dashboard-quality-popover"><strong>Sources à compléter</strong><ul><li>Format des magasins : source non connectée</li>{storesError && <li>Villes : données indisponibles</li>}</ul></div></details></div>
               <div className="dashboard-filter-row">
-                <label className="dashboard-control dashboard-date-control"><CalendarDays aria-hidden="true" /><span className="sr-only">Date d’activité</span><input type="date" value={activeDate} onChange={(event) => selectDate(event.target.value)} aria-label="Date d’activité" /></label>
-                <label className="dashboard-control"><span className="sr-only">Filtrer par format</span><select value={filters.format} onChange={(event) => selectFilter("format", event.target.value)} aria-label="Filtrer par format"><option value="">Tous les formats</option><option value="Hyper">Hyper</option><option value="Market">Market</option><option value="Express">Express</option><option value="Gourmet">Gourmet</option></select></label>
-                <label className="dashboard-control"><span className="sr-only">Filtrer par ville</span><select value={filters.city} onChange={(event) => selectFilter("city", event.target.value)} aria-label="Filtrer par ville"><option value="">Toutes les villes</option>{[...new Set(storeListItems.map((store) => store.city))].sort((a, b) => a.localeCompare(b, "fr")).map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
+                <label className="dashboard-control dashboard-date-control"><CalendarDays aria-hidden="true" /><span className="sr-only">Date d’activité</span><span className="dashboard-date-value" aria-hidden="true">{formatDashboardDate(activeDate)}</span><input className="dashboard-date-input" type="date" value={activeDate} onChange={(event) => selectDate(event.target.value)} aria-label="Date d’activité" /></label>
+                <label className="dashboard-control" title="Bientôt disponible"><span className="sr-only">Filtrer par format</span><select disabled value={filters.format} onChange={(event) => selectFilter("format", event.target.value)} aria-label="Filtrer par format — bientôt disponible" title="Bientôt disponible"><option value="">Tous les formats</option><option value="Hyper">Hyper</option><option value="Market">Market</option><option value="Express">Express</option><option value="Gourmet">Gourmet</option></select></label>
+                <label className="dashboard-control" title={storesError ? "Bientôt disponible" : undefined}><span className="sr-only">Filtrer par ville</span><select disabled={Boolean(storesError)} value={filters.city} onChange={(event) => selectFilter("city", event.target.value)} aria-label={storesError ? "Filtrer par ville — bientôt disponible" : "Filtrer par ville"} title={storesError ? "Bientôt disponible" : undefined}><option value="">Toutes les villes</option>{[...new Set(storeListItems.map((store) => store.city))].sort((a, b) => a.localeCompare(b, "fr")).map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
                 <label className="dashboard-control"><span className="sr-only">Filtrer par état du magasin</span><select value={filters.status} onChange={(event) => selectFilter("status", event.target.value)} aria-label="Filtrer par état du magasin"><option value="">Tous les états</option><option value="open">Ouvert</option><option value="temp_closed">Fermeture temporaire</option><option value="closed">Fermé</option></select></label>
                 <div className="dashboard-export-actions"><a className="dashboard-action-button" href={activeDate ? `/api/overview/export?date=${encodeURIComponent(activeDate)}` : undefined} aria-disabled={!activeDate} aria-label="Exporter les commandes au format CSV"><Download aria-hidden="true" /><span>CSV</span></a><button className="dashboard-action-button" type="button" onClick={() => window.print()} aria-label="Imprimer ou enregistrer en PDF"><FileText aria-hidden="true" /><span>PDF</span></button><button className="dashboard-action-button dashboard-theme-button" type="button" onClick={toggleTheme} aria-label={`Activer le thème ${theme === "dark" ? "clair" : "sombre"}`}>{theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}<span>{theme === "dark" ? "Clair" : "Sombre"}</span></button><button className="dashboard-action-button" type="button" onClick={() => setShowSaveView((open) => !open)}><BookmarkPlus aria-hidden="true" /><span>Enregistrer la vue</span></button></div>
               </div>
-              <div className="dashboard-control-meta"><span className="dashboard-format-note">Formats provisoires · source format à connecter</span>{storesError && <span className="dashboard-source-note" role="status">Villes indisponibles pour le moment</span>}
-                <div className="dashboard-refresh-controls"><span className="dashboard-updated"><i aria-hidden="true" />{lastUpdatedSeconds === null ? "Actualisation en attente" : `Mis à jour il y a ${lastUpdatedSeconds} s`}</span><label className="dashboard-refresh-select"><span>Auto</span><select value={refreshSeconds} onChange={(event) => selectRefreshInterval(Number(event.target.value))} aria-label="Fréquence d’actualisation automatique"><option value={15}>15 s</option><option value={30}>30 s</option><option value={60}>60 s</option><option value={300}>5 min</option></select></label><button className="dashboard-refresh-button" type="button" aria-label="Actualiser les données" onClick={() => setRefreshKey((key) => key + 1)}><RotateCw aria-hidden="true" /><span>Actualiser</span></button></div>
-              </div>
+              <div className="dashboard-control-meta"><div className="dashboard-refresh-controls"><span className="dashboard-updated"><i aria-hidden="true" />{overviewMeta ? `Données à jour · auto ${refreshSeconds} s` : "Actualisation en attente"}</span><label className="dashboard-refresh-select"><span>Auto</span><select value={refreshSeconds} onChange={(event) => selectRefreshInterval(Number(event.target.value))} aria-label="Fréquence d’actualisation automatique"><option value={15}>15 s</option><option value={30}>30 s</option><option value={60}>60 s</option><option value={300}>5 min</option></select></label><button className="dashboard-refresh-button" type="button" aria-label="Actualiser les données" onClick={() => setRefreshKey((key) => key + 1)}><RotateCw aria-hidden="true" /><span>Actualiser</span></button></div></div>
               {(showSaveView || savedViews.length > 0) && <div className="dashboard-saved-views"><div className="dashboard-saved-heading"><strong>Vues enregistrées</strong><small>Disponibles pendant cette session · l’URL conserve les filtres pour un lien durable</small></div>{showSaveView && <form className="dashboard-save-view-form" onSubmit={saveCurrentView}><label><span className="sr-only">Nom de la vue enregistrée</span><input autoFocus value={viewName} onChange={(event) => setViewName(event.target.value)} maxLength={50} placeholder="Nommer cette vue" /></label><button type="submit" disabled={!viewName.trim()}>Enregistrer</button><button type="button" onClick={() => setShowSaveView(false)}>Annuler</button></form>}<div className="dashboard-saved-list">{savedViews.map((view) => <span className="dashboard-saved-item" key={view.id}><button type="button" onClick={() => openSavedView(view)}>{view.name}</button><button type="button" aria-label={`Supprimer la vue ${view.name}`} onClick={() => deleteSavedView(view.id)}><Trash2 aria-hidden="true" /></button></span>)}</div></div>}
             </section>
-            <section className="dashboard-store-strip" aria-label="État des magasins">
-              <strong>État des magasins</strong>{storeListItems.length === 0 ? <span>{storesError ? "État indisponible" : "Chargement des états…"}</span> : closedStores.length ? <div>{closedStores.map((store) => <span className={`dashboard-store-status dashboard-store-status-${store.status}`} key={store.id}><b>{storeStatusLabel(store.status)}</b> · {store.name}{store.reason ? ` — ${store.reason}` : ""}</span>)}</div> : <span className="dashboard-all-open">Tous les magasins sont ouverts</span>}
-            </section>
+            {closedStores.length > 0 && <section className="dashboard-store-strip" aria-label="Magasins fermés ou temporairement fermés"><strong>État des magasins</strong><div>{closedStores.map((store) => <span className={`dashboard-store-status dashboard-store-status-${store.status}`} key={store.id}><b>{storeStatusLabel(store.status)}</b> · {store.name}{store.reason ? ` — ${store.reason}` : ""}</span>)}</div></section>}
             <nav className="dashboard-tabs" role="tablist" aria-label="Sections du suivi des commandes" onKeyDown={(event) => {
               if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
               event.preventDefault()
@@ -286,7 +280,7 @@ export function StoreDashboard({ mapsBrowserKey, userName, demoMode }: { mapsBro
               {dashboardTabs.map((tab) => <button key={tab.id} id={`dashboard-tab-${tab.id}`} type="button" role="tab" aria-selected={dashboardTab === tab.id} aria-controls="dashboard-tab-panel" tabIndex={dashboardTab === tab.id ? 0 : -1} className={dashboardTab === tab.id ? "dashboard-tab dashboard-tab-active" : "dashboard-tab"} onClick={() => selectDashboardTab(tab.id)}>{tab.label}</button>)}
             </nav>
             <div className="dashboard-tab-panel" id="dashboard-tab-panel" role="tabpanel" aria-labelledby={`dashboard-tab-${dashboardTab}`}>
-              {dashboardTab === "overview" && <OrdersOverview searchQuery={searchQuery} selectedDay={activeDate} filters={filters} stores={storeListItems} refreshKey={refreshKey} refreshInterval={refreshSeconds * 1000} onOverviewMeta={handleOverviewMeta} />}
+              {dashboardTab === "overview" && <OrdersOverview searchQuery={searchQuery} selectedDay={activeDate} filters={filters} stores={storeListItems} refreshKey={refreshKey} refreshInterval={refreshSeconds * 1000} onOverviewMeta={handleOverviewMeta} onViewAll={() => selectDashboardTab("alerts")} />}
               {dashboardTab === "stores" && <StoresScreen stores={storeListItems} selectedDate={activeDate} filters={filters} searchQuery={searchQuery} refreshInterval={refreshSeconds * 1000} refreshKey={refreshKey} onOverviewMeta={handleOverviewMeta} />}
               {dashboardTab === "slots" && <SlotsHeatmapScreen stores={storeListItems} selectedDate={activeDate} filters={filters} searchQuery={searchQuery} refreshInterval={refreshSeconds * 1000} refreshKey={refreshKey} onOverviewMeta={handleOverviewMeta} />}
               {dashboardTab === "orders" && <LiveOrdersScreen stores={storeListItems} selectedDate={activeDate} filters={filters} searchQuery={searchQuery} refreshInterval={refreshSeconds * 1000} refreshKey={refreshKey} onOverviewMeta={handleOverviewMeta} />}
