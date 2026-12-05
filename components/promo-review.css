@@ -1,0 +1,16 @@
+.promo-review-tabs { display:flex; gap:8px; margin-bottom:14px; }
+.promo-review-tabs button[aria-current="page"] { border-color: var(--primary); color: var(--primary); }
+.promo-decision, .promo-history { display:flex; flex-direction:column; gap:12px; padding:16px; }
+.promo-decision { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--border); }
+.promo-decision h3 { margin:0; font-size:14px; }
+.promo-decision-form { display:flex; flex-direction:column; gap:10px; }
+.promo-filter textarea { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--background); color:var(--foreground); font:inherit; font-size:14px; }
+.promo-review-muted { margin:4px 0; color:var(--muted-foreground); font-size:14px; line-height:1.5; }
+.promo-save { align-self:flex-start; }
+.promo-history-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+.promo-history-list { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+.promo-history-list li { padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--foreground); }
+.promo-history-list li div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:14px; }
+.promo-history-list li p, .promo-history-list time { margin:4px 0 0; color:var(--muted-foreground); font-size:14px; overflow-wrap:anywhere; }
+.promo-pagination { display:flex; justify-content:flex-end; align-items:center; gap:10px; font-size:14px; }
+.promo-review-tag { display:inline-flex; padding:4px 7px; border-radius:6px; background:var(--muted); color:var(--foreground); font-size:12px; }
