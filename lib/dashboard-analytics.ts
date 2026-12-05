@@ -1,5 +1,6 @@
 import { SLOTS } from "@/lib/constants"
 import { normalizeStoreName, slotLabelFromTimes } from "@/lib/ops-domain"
+import type { Store } from "@/lib/types"
 
 export type DashboardOrder = {
   orderDate: string
@@ -92,6 +93,37 @@ export function getStatusLabel(status: string): string {
   if ((value.includes("livraison") && !value.includes("livrée") && !value.includes("livree")) || value.includes("en route") || value.includes("out for delivery")) return "En livraison"
   if (value.includes("livr") || value.includes("delivery") || value.includes("delivered") || value.includes("fulfilled") || value.includes("termin")) return "Livrée"
   return "Autre"
+}
+
+export type OrderCategory = "active" | "delivered" | "closed" | "all"
+
+export function filterLiveOrders(orders: DashboardOrder[], stores: Pick<Store, "name" | "city" | "status">[], filters: DashboardFilters, options: { query: string; globalQuery: string; status: string; storeName: string }): DashboardOrder[] {
+  const storeMap = new Map(stores.map((store) => [normalizeStoreName(store.name), store]))
+  const localQuery = options.query.trim().toLocaleLowerCase("fr")
+  const globalQuery = options.globalQuery.trim().toLocaleLowerCase("fr")
+  return orders.filter((order) => {
+    const store = storeMap.get(normalizeStoreName(order.store))
+    const searchable = [order.orderNumber, order.store, order.status, order.deliveryType]
+    return (!localQuery || searchable.some((value) => value.toLocaleLowerCase("fr").includes(localQuery))) && (!globalQuery || searchable.some((value) => value.toLocaleLowerCase("fr").includes(globalQuery))) && (!options.status || getStatusLabel(order.status) === options.status) && (!options.storeName || order.store === options.storeName) && (!filters.city || store?.city === filters.city) && (!filters.status || store?.status === filters.status) && (!filters.format || getIllustrativeStoreFormat(order.store) === filters.format)
+  })
+}
+
+export function matchesOrderCategory(order: DashboardOrder, category: OrderCategory): boolean {
+  if (category === "all") return true
+  const closed = /cl[oô]tur|closed|complete|termin[eé]/i.test(order.status)
+  if (category === "closed") return closed
+  const delivered = !closed && getStatusLabel(order.status) === "Livrée"
+  if (category === "delivered") return delivered
+  return !closed && !delivered && !isCancelledStatus(order.status)
+}
+
+export function getOrderCategoryCounts(orders: DashboardOrder[]): Record<OrderCategory, number> {
+  return {
+    active: orders.filter((order) => matchesOrderCategory(order, "active")).length,
+    delivered: orders.filter((order) => matchesOrderCategory(order, "delivered")).length,
+    closed: orders.filter((order) => matchesOrderCategory(order, "closed")).length,
+    all: orders.length,
+  }
 }
 
 export function getStatusDistribution(orders: DashboardOrder[]) {

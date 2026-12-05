@@ -9,13 +9,17 @@ import { demoPromotionOrders } from "@/lib/backoffice/mock"
 import { findNearbyOrderClusters, findPossiblePromoAbuse, parseCoordinates } from "@/lib/ops-domain"
 import { detectPromoGroups } from "@/lib/promo/detection"
 import { mapRedashPromoOrders } from "@/lib/promo/mappers"
+import { summarizeCoupons } from "@/lib/promo/coupons"
 import { DEFAULT_PROMO_CODE } from "@/lib/constants"
 
 function isFraudMarked(value: string | undefined): boolean {
   return /^(?:oui|yes|true|1|fraude|fraud|fraudster)$/i.test(value?.trim() ?? "")
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
+  const params = request ? new URL(request.url).searchParams : new URLSearchParams()
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(params.get("from") ?? "") ? params.get("from")! : ""
+  const to = /^\d{4}-\d{2}-\d{2}$/.test(params.get("to") ?? "") ? params.get("to")! : ""
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) {
     const promotions = findPossiblePromoAbuse(demoPromotionOrders)
@@ -40,6 +44,7 @@ export async function GET() {
       implicatedAccounts: new Set(promotions.flatMap((group) => group.orders.map((order) => order.customerId))).size,
       promotions,
       groups,
+      couponTotals: summarizeCoupons(demoOrders, from, to, false),
       promoDataAvailable: false,
       firstOrderPromoAvailable: false,
       nearbyRadiusMeters: 500,
@@ -58,6 +63,8 @@ export async function GET() {
     const eligibleOrders = orders.filter((order) => !isCancelledStatus(order.status))
     const promoOrders = mapRedashPromoOrders(eligibleOrders, sourceHeaders, [promoCode])
     const groups = detectPromoGroups(promoOrders, { firstOrderCouponCodes: [promoCode] })
+    const amountsAreValid = (raw: Record<string, string>) => [raw["Initial Amount"], raw["Total Amount Paid"]].every((value) => Boolean(value?.trim()) && Number.isFinite(Number(value.trim().replace(/\s/g, "").replace(/,/g, "."))))
+    const summaryOrders = promoOrders.map((order, index) => amountsAreValid(eligibleOrders[index].raw) ? order : { ...order, estimatedDiscount: undefined })
     const fraudTaggedOrders = orders.filter((order) => isFraudMarked(order.raw.Fraudeur)).map((order) => ({
       orderNumber: order.orderNumber,
       customerId: order.customerId,
@@ -93,6 +100,7 @@ export async function GET() {
       implicatedAccounts: new Set(groups.flatMap((group) => group.customerIds)).size,
       promotions: [],
       groups,
+      couponTotals: summarizeCoupons(summaryOrders, from, to, sourceHeaders.includes("Initial Amount") && sourceHeaders.includes("Total Amount Paid")),
       promoDataAvailable: promoFields.length > 0,
       firstOrderPromoAvailable: promoFields.length > 0,
       nearbyRadiusMeters: 500,

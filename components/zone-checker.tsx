@@ -52,7 +52,7 @@ function ZoneMap({
           {stores.filter((store) => store.status === "open" && store.coordinates).map((store) => {
             const result = results.find((candidate) => candidate.store.id === store.id)
             const zoneColor = result?.withinZone ? "#5e9d72" : "#8b9a90"
-            return <Circle key={`zone-${store.id}`} center={store.coordinates!} radius={DEFAULT_ZONE_RADIUS_KM * 1000} options={{ fillColor: zoneColor, fillOpacity: result?.withinZone ? 0.14 : 0.06, strokeColor: zoneColor, strokeOpacity: result?.withinZone ? 0.65 : 0.3, strokeWeight: result?.withinZone ? 2 : 1 }} />
+            return <Circle key={`zone-${store.id}`} center={store.coordinates!} radius={DEFAULT_ZONE_RADIUS_KM * 1000} fillColor={zoneColor} fillOpacity={result?.withinZone ? 0.14 : 0.06} strokeColor={zoneColor} strokeOpacity={result?.withinZone ? 0.65 : 0.3} strokeWeight={result?.withinZone ? 2 : 1} />
           })}
         </Map>
       </div>

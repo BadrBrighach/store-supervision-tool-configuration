@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -45,6 +45,19 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expiresAt").notNull(),
   createdAt: timestamp("createdAt").defaultNow(),
   updatedAt: timestamp("updatedAt").defaultNow(),
+})
+
+export const promoReviewEvents = pgTable("promo_review_events", {
+  id: text("id").primaryKey(),
+  userId: text("userId").notNull(),
+  groupKey: text("groupKey").notNull(),
+  customerIds: jsonb("customerIds").$type<string[]>().notNull(),
+  couponCodes: jsonb("couponCodes").$type<string[]>().notNull().default([]),
+  previousStatus: text("previousStatus").notNull(),
+  newStatus: text("newStatus").notNull(),
+  note: text("note").notNull().default(""),
+  authorName: text("authorName").notNull(),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
 })
 
 export const opsPreferences = pgTable("ops_preferences", {
