@@ -1,4 +1,4 @@
-.promo-review-tabs { display:flex; gap:8px; margin-bottom:14px; }
+.promo-review-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
 .promo-review-tabs button[aria-current="page"] { border-color: var(--primary); color: var(--primary); }
 .promo-decision, .promo-history { display:flex; flex-direction:column; gap:12px; padding:16px; }
 .promo-decision { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--border); }
@@ -14,3 +14,19 @@
 .promo-history-list li p, .promo-history-list time { margin:4px 0 0; color:var(--muted-foreground); font-size:14px; overflow-wrap:anywhere; }
 .promo-pagination { display:flex; justify-content:flex-end; align-items:center; gap:10px; font-size:14px; }
 .promo-review-tag { display:inline-flex; padding:4px 7px; border-radius:6px; background:var(--muted); color:var(--foreground); font-size:12px; }
+.promo-map-section, .promo-codes { display:flex; flex-direction:column; gap:16px; padding:20px; }
+.promo-section-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; }
+.promo-section-heading h2 { margin:0; color:var(--foreground); font-size:18px; }
+.promo-section-heading p { margin:5px 0 0; color:var(--muted-foreground); font-size:14px; }
+.promo-map-legend, .promo-map-group-list { display:flex; flex-wrap:wrap; gap:6px; }
+.promo-global-map { height:520px; overflow:hidden; border-radius:10px; background:var(--muted); }
+.promo-map-empty { display:flex; align-items:center; justify-content:center; min-height:180px; padding:20px; text-align:center; color:var(--muted-foreground); background:var(--muted); border-radius:10px; font-size:14px; }
+.promo-period-note { margin:0 0 12px; }
+.promo-table-scroll { width:100%; overflow-x:auto; }
+.promo-code-table { width:100%; border-collapse:collapse; text-align:left; font-size:14px; }
+.promo-code-table th, .promo-code-table td { padding:12px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+.promo-code-table th { color:var(--muted-foreground); font-size:12px; white-space:nowrap; }
+.promo-code-table td { color:var(--foreground); }
+.promo-code-link { border:0; padding:0; background:transparent; color:var(--foreground); text-decoration:underline; cursor:pointer; font-weight:650; text-align:left; }
+.promo-code-link:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+@media (max-width:640px) { .promo-global-map { height:360px; } .promo-map-section, .promo-codes { padding:14px; } }

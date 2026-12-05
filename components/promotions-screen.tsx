@@ -8,6 +8,8 @@ import type { PromoGroup, PromoOrder, PromoRiskLevel } from "@/lib/promo/types"
 import type { Coordinates, PromotionAnalysisResponse } from "@/lib/types"
 import { latestReviews, reviewLabels, reviewStatuses, type ReviewEvent, type ReviewStatus } from "@/lib/promo/reviews"
 import { PromoDecisionPanel, PromoHistory } from "@/components/promo-review"
+import { PromoClusterMap } from "@/components/promo-cluster-map"
+import { PromoCodes } from "@/components/promo-codes"
 import "./promo-review.css"
 
 const fetcher = async (url: string) => {
@@ -54,15 +56,17 @@ export function PromotionsScreen({ mapsBrowserKey }: { mapsBrowserKey: string })
     if (!response.ok) throw new Error(payload.error ?? "Historique indisponible")
     return payload
   })
-  const [tab, setTab] = useState<"analysis" | "history">("analysis")
+  const [tab, setTab] = useState<"analysis" | "map" | "codes" | "history">("analysis")
   const [statusFilter, setStatusFilter] = useState("active")
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState("")
   const [risk, setRisk] = useState("all")
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
+  const [fromDate, setFromDate] = useState(() => new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10))
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [selectedKey, setSelectedKey] = useState("")
   const [copied, setCopied] = useState(false)
+  const couponParams = new URLSearchParams({ from: fromDate, to: toDate })
+  const { data: couponData, error: couponError, isLoading: couponLoading } = useSWR(tab === "codes" ? `/api/promotions?${couponParams}` : null, fetcher)
   const allGroups = data?.groups ?? []
   const events = useMemo(() => reviewData?.events ?? [], [reviewData])
   const reviews = useMemo(() => latestReviews(events), [events])
@@ -71,8 +75,10 @@ export function PromotionsScreen({ mapsBrowserKey }: { mapsBrowserKey: string })
     const groupDates = group.orders.map((order) => order.orderDate).filter(Boolean)
     const inDateRange = groupDates.some((date) => (!fromDate || date >= fromDate) && (!toDate || date <= toDate))
     const status = reviews.get(group.key)?.newStatus ?? "new"
-    return (statusFilter === "active" ? status !== "false_positive" : statusFilter === "all" || status === statusFilter) && (risk === "all" || risk === group.riskLevel) && groupMatchesQuery(group, query.trim()) && (!fromDate && !toDate || inDateRange)
-  }), [allGroups, fromDate, query, risk, toDate, reviewData, reviews, statusFilter])
+    const matchesSearch = tab === "map" || tab === "codes" ? !query.trim() || group.orders.some((order) => order.promoCode?.toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr")) && (!fromDate || order.orderDate >= fromDate) && (!toDate || order.orderDate <= toDate)) : groupMatchesQuery(group, query.trim())
+    return (statusFilter === "active" ? status !== "false_positive" : statusFilter === "all" || status === statusFilter) && (risk === "all" || risk === group.riskLevel) && matchesSearch && (!fromDate && !toDate || inDateRange)
+  }), [allGroups, fromDate, query, risk, toDate, reviewData, reviews, statusFilter, tab])
+  const mapGroups = useMemo(() => filteredGroups.map((group) => ({ ...group, orders: group.orders.filter((order) => (!fromDate || order.orderDate >= fromDate) && (!toDate || order.orderDate <= toDate)) })), [filteredGroups, fromDate, toDate])
   const pageCount = Math.max(1, Math.ceil(filteredGroups.length / 15))
   const currentPage = Math.min(page, pageCount - 1)
   const visibleGroups = filteredGroups.slice(currentPage * 15, (currentPage + 1) * 15)
@@ -115,9 +121,26 @@ export function PromotionsScreen({ mapsBrowserKey }: { mapsBrowserKey: string })
         <div><span className="eyebrow">CONTRÔLE DES OFFRES</span><h1 id="promos-title">Chasseurs de promo</h1><p>Analysez les groupes signalés, leurs commandes et les éléments de rapprochement.</p></div>
         <div className="promo-detail-actions"><button className="feature-secondary" type="button" onClick={() => void mutate()} disabled={isLoading}><RefreshCw aria-hidden="true" /> Actualiser</button>{data?.mode === "demo" && <span className="data-badge data-badge-demo"><i /> Démonstration</span>}</div>
       </div>
-      <nav className="promo-review-tabs" aria-label="Rubriques du Chasseur de promo"><button type="button" className="feature-secondary" aria-current={tab === "analysis" ? "page" : undefined} onClick={() => setTab("analysis")}>Analyse</button><button type="button" className="feature-secondary" aria-current={tab === "history" ? "page" : undefined} onClick={() => setTab("history")}>Historique</button></nav>
+      <nav className="promo-review-tabs" aria-label="Rubriques du Chasseur de promo"><button type="button" className="feature-secondary" aria-current={tab === "analysis" ? "page" : undefined} onClick={() => setTab("analysis")}>Analyse</button><button type="button" className="feature-secondary" aria-current={tab === "map" ? "page" : undefined} onClick={() => setTab("map")}>Carte</button><button type="button" className="feature-secondary" aria-current={tab === "codes" ? "page" : undefined} onClick={() => setTab("codes")}>Codes promo</button><button type="button" className="feature-secondary" aria-current={tab === "history" ? "page" : undefined} onClick={() => setTab("history")}>Historique</button></nav>
       {reviewError && <div className="feature-alert" role="alert">{reviewError.message} Les résultats ne sont pas affichés pour éviter de réinclure des faux positifs.</div>}
-      {tab === "history" ? (reviewData ? <PromoHistory events={events} /> : <p className="promo-review-muted">{reviewError ? "Historique indisponible." : "Chargement de l’historique…"}</p>) : <>
+      {tab === "history" ? (reviewData ? <PromoHistory events={events} /> : <p className="promo-review-muted">{reviewError ? "Historique indisponible." : "Chargement de l’historique…"}</p>) : tab === "map" || tab === "codes" ? <>
+        {error && <div className="feature-alert" role="alert">{error.message}</div>}
+        <div className="feature-card promo-filters" role="search" aria-label="Filtres des promotions">
+          <label className="promo-filter"><span>Code promo</span><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} placeholder="Rechercher un code promo" /></label>
+          <label className="promo-filter"><span>Du</span><input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => { setFromDate(event.target.value); setPage(0) }} /></label>
+          <label className="promo-filter"><span>Au</span><input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => { setToDate(event.target.value); setPage(0) }} /></label>
+          <label className="promo-filter"><span>Statut de revue</span><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0) }}><option value="active">Actifs (hors faux positifs)</option><option value="all">Tous les statuts</option>{reviewStatuses.map((status) => <option key={status} value={status}>{reviewLabels[status]}</option>)}</select></label>
+          <label className="promo-filter"><span>Niveau de risque</span><select value={risk} onChange={(event) => { setRisk(event.target.value); setPage(0) }}><option value="all">Tous les niveaux</option><option value="high">Risque élevé</option><option value="medium">À examiner</option><option value="low">Signal faible</option></select></label>
+        </div>
+        <p className="promo-review-muted promo-period-note">Les groupes sont calculés sur les données Redash disponibles ; la période filtre les commandes et ne relance pas la détection.</p>
+        {tab === "map" ? <section className="feature-card promo-map-section" aria-labelledby="promo-global-map-title">
+          <div className="promo-section-heading"><div><h2 id="promo-global-map-title">Carte des groupes</h2><p>{filteredGroups.length} groupe{filteredGroups.length === 1 ? "" : "s"} · {mapGroups.filter((group) => groupCenter(group.orders)).length} géolocalisé{mapGroups.filter((group) => groupCenter(group.orders)).length === 1 ? "" : "s"}</p></div><div className="promo-map-legend"><span className="promo-risk promo-risk-high">Élevé</span><span className="promo-risk promo-risk-medium">Moyen</span><span className="promo-risk promo-risk-low">Faible</span></div></div>
+          {!reviewData || isLoading || error ? <div className="promo-map-empty">{reviewError || error ? "Carte indisponible." : "Chargement des groupes…"}</div> : <PromoClusterMap apiKey={mapsBrowserKey} groups={mapGroups} onOpen={(key) => { const index = filteredGroups.findIndex((group) => group.key === key); setSelectedKey(key); setPage(Math.floor(Math.max(0, index) / 15)); setTab("analysis") }} />}
+          <p className="promo-review-muted">Cliquez sur un marqueur ou choisissez un groupe ci-dessous pour ouvrir son dossier. Les groupes sans coordonnées sur la période ne sont pas placés sur la carte.</p>
+          <div className="promo-map-group-list">{visibleGroups.map((group) => <button type="button" className="feature-secondary" key={group.key} onClick={() => { setSelectedKey(group.key); setTab("analysis") }}>{group.customerCount} comptes · {riskLabels[group.riskLevel]} · {group.key}</button>)}</div>
+          {filteredGroups.length > 15 && <div className="promo-pagination"><button type="button" className="feature-secondary" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Précédent</button><span>Page {currentPage + 1} / {pageCount}</span><button type="button" className="feature-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Suivant</button></div>}
+        </section> : couponError ? <div className="feature-alert" role="alert">{couponError.message}</div> : reviewError || error ? <p className="promo-review-muted">Codes promo indisponibles.</p> : couponLoading || !reviewData ? <p className="promo-review-muted">Chargement des codes promo…</p> : <PromoCodes totals={(couponData?.couponTotals ?? []).filter((item) => item.code.toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr")))} groups={filteredGroups} from={fromDate} to={toDate} onOpen={(code) => { setQuery(code); setPage(0); setTab("analysis") }} />}
+      </> : <>
       {error && <div className="feature-alert" role="alert">{error.message}</div>}
       <div className="promo-analysis-metrics" aria-label="Indicateurs des résultats filtrés">
         <article className="feature-card promo-metric"><span className="feature-icon feature-icon-amber"><AlertTriangle aria-hidden="true" /></span><div><small>GROUPES SIGNALÉS</small><strong>{isLoading ? "…" : filteredGroups.length}</strong><span>Groupes correspondant aux filtres</span></div></article>

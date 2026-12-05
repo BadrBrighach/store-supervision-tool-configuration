@@ -91,6 +91,7 @@ export type FraudTaggedOrder = { orderNumber: string; customerId: string; store:
 export type PromotionAnalysisResponse = {
   mode: "demo" | "live"
   groups: import("@/lib/promo/types").PromoGroup[]
+  couponTotals: import("@/lib/promo/coupons").CouponTotal[]
   promoCode: string
   promoOrderCount: number
   implicatedAccounts: number
