@@ -1,19 +1,12 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import { APIProvider, AdvancedMarker, Map as GoogleMap } from "@vis.gl/react-google-maps"
 import { MapPin, X } from "lucide-react"
-import type { Store } from "@/lib/types"
-import type { CapacityStore, DashboardOrder } from "@/lib/dashboard-analytics"
-import { getSlotLoadPercent, getStatusLabel, isCancelledStatus } from "@/lib/dashboard-analytics"
-import { normalizeStoreName } from "@/lib/ops-domain"
+import { getStatusLabel, isCancelledStatus, type DashboardOrder } from "@/lib/dashboard-analytics"
+import type { StorePerformance } from "@/lib/store-performance"
 
-export function StoreDetailDrawer({ store, capacity, orders, onClose, onSelectOrder }: {
-  store: Store | null
-  capacity?: CapacityStore
-  orders: DashboardOrder[]
-  onClose: () => void
-  onSelectOrder: (order: DashboardOrder) => void
-}) {
+export function StoreDetailDrawer({ store, mapsBrowserKey, onClose, onSelectOrder }: { store: StorePerformance | null; mapsBrowserKey: string; onClose: () => void; onSelectOrder: (order: DashboardOrder) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = dialogRef.current
@@ -22,26 +15,21 @@ export function StoreDetailDrawer({ store, capacity, orders, onClose, onSelectOr
     if (!store && dialog.open) dialog.close()
   }, [store])
   if (!store) return null
-
-  const storeOrders = orders.filter((order) => normalizeStoreName(order.store) === normalizeStoreName(store.name))
-  const cancelled = storeOrders.filter((order) => isCancelledStatus(order.status)).length
-  const slots = capacity?.slots ?? store.slots
-  const recentOrders = storeOrders.slice().sort((a, b) => b.orderTimestamp - a.orderTimestamp).slice(0, 5)
-  const status = store.status === "open" ? "Ouvert" : store.status === "temp_closed" ? "Fermeture temporaire" : "Fermé"
-
-  return (
-    <dialog ref={dialogRef} className="ops-drawer" aria-labelledby="store-drawer-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === dialogRef.current) onClose() }}>
-      <div className="ops-drawer-content">
-        <div className="ops-drawer-heading"><div><span className="ops-eyebrow">FICHE MAGASIN</span><h2 id="store-drawer-title">{store.name}</h2><p><MapPin aria-hidden="true" />{store.city}</p></div><button className="ops-icon-button" type="button" onClick={onClose} aria-label="Fermer la fiche magasin"><X aria-hidden="true" /></button></div>
-        <span className={`ops-status-pill ops-store-status-${store.status}`}>{status}</span>
-        {store.reason && <p className="ops-store-reason">Motif communiqué : {store.reason}</p>}
-        <div className="ops-store-summary"><article><small>COMMANDES</small><strong>{storeOrders.length}</strong></article><article><small>ANNULÉES</small><strong>{cancelled}</strong></article><article><small>TAUX D’ANNULATION</small><strong>{storeOrders.length ? Math.round(cancelled / storeOrders.length * 100) : 0} %</strong></article></div>
-        <section className="ops-drawer-section"><div className="ops-section-title"><h3>Capacité par créneau</h3><span>{slots.length} créneaux</span></div>{slots.map((slot) => {
-          const percent = getSlotLoadPercent(slot.reservations, slot.capacity)
-          return <div className="ops-store-slot" key={slot.label}><div><strong>{slot.label}</strong><span>{slot.reservations} / {slot.capacity || "—"}</span></div><div className="ops-mini-track"><span className={percent !== null && percent >= 90 ? "is-high" : ""} style={{ width: `${percent ?? 0}%` }} /></div>{percent === null ? <small>Capacité non configurée</small> : <small>{percent} %</small>}</div>
-        })}</section>
-        <section className="ops-drawer-section"><div className="ops-section-title"><h3>Commandes récentes</h3><span>{recentOrders.length}</span></div>{recentOrders.length ? recentOrders.map((order) => <button className="ops-recent-order" type="button" key={order.orderNumber} onClick={() => onSelectOrder(order)}><span><strong>#{order.orderNumber}</strong><small>{getStatusLabel(order.status)} · {order.deliveryStart ? `${order.deliveryStart.slice(0, 5)}–${order.deliveryEnd.slice(0, 5)}` : "Sans créneau"}</small></span><b>{order.totalPaid.toLocaleString("fr-MA")} MAD</b></button>) : <p className="ops-empty-inline">Aucune commande pour cette date.</p>}</section>
-      </div>
-    </dialog>
-  )
+  const recentOrders = store.orders.slice().sort((a, b) => b.orderTimestamp - a.orderTimestamp).slice(0, 8)
+  const reasons = new Map<string, number>()
+  for (const order of store.orders) if (isCancelledStatus(order.status) && order.cancelReason.trim()) reasons.set(order.cancelReason.trim(), (reasons.get(order.cancelReason.trim()) ?? 0) + 1)
+  const maxSlot = Math.max(1, ...store.slots.map((slot) => slot.count))
+  const status = store.status === "open" ? "Ouvert" : store.status === "temp_closed" ? "Fermé temporairement" : store.status === "closed" ? "Fermé" : "—"
+  const money = (value: number | null) => value === null ? "—" : `${value.toLocaleString("fr-MA", { maximumFractionDigits: 2 })} MAD`
+  return <dialog ref={dialogRef} className="ops-drawer" aria-labelledby="store-drawer-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === dialogRef.current) onClose() }}>
+    <div className="ops-drawer-content">
+      <div className="ops-drawer-heading"><div><span className="ops-eyebrow">FICHE MAGASIN</span><h2 id="store-drawer-title">{store.name || "—"}</h2><p><MapPin aria-hidden="true" />{store.city ?? "—"}</p></div><button className="ops-icon-button" type="button" onClick={onClose} aria-label="Fermer la fiche magasin"><X aria-hidden="true" /></button></div>
+      <span className={`ops-status-pill ${store.status ? `ops-store-status-${store.status}` : "ops-missing"}`}>{status}</span>{store.reason && <p className="ops-store-reason">Motif communiqué : {store.reason}</p>}
+      <div className="ops-store-summary"><article><small>COMMANDES</small><strong>{store.orders.length}</strong></article><article><small>ANNULÉES</small><strong>{store.cancelled}</strong></article><article><small>TAUX D’ANNULATION</small><strong>{Math.round(store.cancelled / store.orders.length * 100)} %</strong></article><article><small>CHIFFRE D’AFFAIRES</small><strong>{money(store.revenue)}</strong></article><article><small>PANIER MOYEN</small><strong>{money(store.basket)}</strong></article><article><small>PRÉPARATION / LIVRAISON</small><strong>{store.preparation === null ? "—" : `${Math.round(store.preparation)} min`} / {store.delivery === null ? "—" : `${Math.round(store.delivery)} min`}</strong></article></div>
+      <section className="ops-drawer-section"><div className="ops-section-title"><h3>Commandes par créneau</h3></div>{store.slots.map((slot) => <div className="ops-store-slot" key={slot.label}><strong>{slot.label}</strong><div className="ops-mini-track"><span style={{ width: `${slot.count / maxSlot * 100}%` }} /></div><small>{slot.count}</small></div>)}</section>
+      <section className="ops-drawer-section"><div className="ops-section-title"><h3>Motifs d’annulation</h3></div>{reasons.size ? [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([reason, count]) => <div className="ops-store-slot" key={reason}><strong>{reason}</strong><span /><small>{count}</small></div>) : <p className="ops-empty-inline">—</p>}</section>
+      <section className="ops-drawer-section"><div className="ops-section-title"><h3>Dernières commandes</h3><span>{recentOrders.length}</span></div>{recentOrders.map((order) => <button className="ops-recent-order" type="button" key={order.orderNumber} onClick={() => onSelectOrder(order)}><span><strong>#{order.orderNumber}</strong><small>{getStatusLabel(order.status)} · {order.deliveryStart && order.deliveryEnd ? `${order.deliveryStart.slice(0, 5)}–${order.deliveryEnd.slice(0, 5)}` : "—"}</small></span><b>{order.totalPaidAvailable === false ? "—" : `${order.totalPaid.toLocaleString("fr-MA")} MAD`}</b></button>)}</section>
+      {store.coordinates && <section className="ops-drawer-section"><div className="ops-section-title"><h3>Localisation</h3></div>{mapsBrowserKey ? <div className="ops-store-map"><APIProvider apiKey={mapsBrowserKey}><GoogleMap center={store.coordinates} defaultZoom={13} mapId="DEMO_MAP_ID" gestureHandling="cooperative" clickableIcons={false}><AdvancedMarker position={store.coordinates} title={store.name || "Magasin"} /></GoogleMap></APIProvider></div> : <p className="ops-empty-inline">Carte indisponible</p>}</section>}
+    </div>
+  </dialog>
 }
