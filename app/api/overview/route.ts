@@ -44,6 +44,11 @@ function stageFor(status: string): number {
   return -1
 }
 
+function hasAmount(value: string | undefined): boolean {
+  if (!value?.trim()) return false
+  return Number.isFinite(Number(value.trim().replace(/\s/g, "").replace(/,/g, ".")))
+}
+
 function parseTimestamp(value: string | undefined): number | null {
   if (!value?.trim()) return null
   const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/)
@@ -193,11 +198,13 @@ export async function GET(request: Request) {
         preparationMinutes: group.prepCount ? group.prepTotal / group.prepCount : null,
         deliveryMinutes: group.deliveryCount ? group.deliveryTotal / group.deliveryCount : null,
         samples: Math.max(group.prepCount, group.deliveryCount),
+        preparationSamples: group.prepCount,
+        deliverySamples: group.deliveryCount,
       })).sort((a, b) => a.store.localeCompare(b.store, "fr") || a.slot.localeCompare(b.slot, "fr")),
       stores: [...stores.entries()]
         .map(([name, summary]) => ({ name, ...summary }))
         .sort((a, b) => b.collected - a.collected || a.name.localeCompare(b.name, "fr")),
-      orders: orders.map(({ raw: _raw, ...order }) => order),
+      orders: orders.map(({ raw, ...order }) => ({ ...order, initialAmountAvailable: hasAmount(raw["Initial Amount"]), totalPaidAvailable: hasAmount(raw["Total Amount Paid"]) })),
     }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
     console.error("[v0] Redash overview request failed:", error instanceof Error ? error.message : "Unknown error")

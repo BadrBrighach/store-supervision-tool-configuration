@@ -11,6 +11,8 @@ export type DashboardOrder = {
   status: string
   initialAmount: number
   totalPaid: number
+  initialAmountAvailable?: boolean
+  totalPaidAvailable?: boolean
   deliveryDay: string
   deliveryStart: string
   deliveryEnd: string
@@ -44,7 +46,7 @@ export type DashboardSummary = {
   comparison: { date: string; metrics: DashboardMetrics } | null
   alerts: DashboardAlert[]
   funnel: { label: string; count: number }[]
-  timings: { store: string; slot: string; preparationMinutes: number | null; deliveryMinutes: number | null; samples: number }[]
+  timings: { store: string; slot: string; preparationMinutes: number | null; deliveryMinutes: number | null; samples: number; preparationSamples?: number; deliverySamples?: number }[]
   stores: { name: string; orders: number; cancelled: number; collected: number; initialAmount: number }[]
   orders: DashboardOrder[]
 }

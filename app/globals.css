@@ -1196,6 +1196,19 @@ button { color: inherit; }
 .ops-recent-order small { color: #8b958d; font-size: 8px; }
 .ops-recent-order > b { color: #56675a; font-size: 9px; white-space: nowrap; }
 .ops-table-panel { overflow: hidden; }
+.ops-missing { color: #8d968f; }
+.ops-store-row { cursor: pointer; }
+.ops-store-row:hover { background: #f8faf8; }
+.ops-store-name-button { padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.ops-store-name-button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.ops-slot-bars { display: flex; align-items: end; gap: 3px; height: 24px; }
+.ops-slot-bars span { width: 7px; min-height: 2px; border-radius: 3px 3px 0 0; background: #9dbda5; }
+.ops-alert-filter { display: inline-flex; align-items: center; gap: 7px; color: #59645c; font-size: 11px; }
+.ops-store-map { height: 180px; overflow: hidden; border-radius: 9px; }
+.ops-loading-bar { display: block; width: 80%; height: 12px; border-radius: 6px; background: #e8ede8; animation: ops-loading 1.2s ease-in-out infinite alternate; }
+@keyframes ops-loading { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .ops-loading-bar { animation: none; } }
+.dashboard-dark-mode .ops-store-row:hover { background: #29332c; }
 .ops-table-toolbar, .ops-order-filters { display: flex; min-height: 54px; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 14px; border-bottom: 1px solid #edf0ed; }
 .ops-search { display: flex; min-width: 180px; flex: 1 1 250px; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid #e5eae5; border-radius: 8px; color: #879188; background: white; }
 .ops-search svg { width: 14px; height: 14px; flex: 0 0 auto; }
